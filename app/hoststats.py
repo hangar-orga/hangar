@@ -12,6 +12,26 @@ HOST_PROC = "/host/proc" if os.path.isdir("/host/proc") else "/proc"
 HOST_SYS = "/host/sys" if os.path.isdir("/host/sys") else "/sys"
 HOST_FS = "/hostfs" if os.path.isdir("/hostfs") else "/"
 DOCKER_SOCK = "/var/run/docker.sock"
+# Der Helfer (helper.py) hat den Docker-Socket; Dashboard und Agent sprechen nur mit ihm. Ohne Helfer (alte
+# Compose-Datei, Entwicklung) wird der Docker-Socket direkt benutzt, falls vorhanden.
+HELPER_SOCK = os.environ.get("HELPER_SOCK", "/run/hangar/helper.sock")
+
+
+def use_helper():
+    return os.path.exists(HELPER_SOCK) and not os.path.exists(DOCKER_SOCK)
+
+
+def helper_call(method, path, timeout=10):
+    """Anfrage an den Helfer. Fehler werden zu den gleichen Ausnahmen wie bei direktem Docker-Zugriff."""
+    with httpx.Client(transport=httpx.HTTPTransport(uds=HELPER_SOCK), timeout=timeout) as c:
+        r = c.request(method, f"http://helper{path}")
+    if r.status_code < 400:
+        return r.json()
+    try:
+        msg = r.json().get("detail") or r.text
+    except ValueError:
+        msg = r.text
+    raise {400: ValueError, 404: LookupError, 403: PermissionError}.get(r.status_code, RuntimeError)(msg)
 psutil.PROCFS_PATH = HOST_PROC
 psutil.cpu_percent(interval=None)  # erster Aufruf liefert 0, danach Werte seit dem letzten Aufruf
 
@@ -92,8 +112,8 @@ def _model():
     return name or None, virtual
 
 
-def _rapl_watts():
-    global _last_rapl
+def rapl_total_direct():
+    """Summe der CPU-Energiezähler (µJ) oder None. Seit 2020 meist nur für root lesbar."""
     total = 0
     found = False
     for path in glob.glob(f"{HOST_SYS}/class/powercap/intel-rapl:*/energy_uj"):
@@ -104,7 +124,18 @@ def _rapl_watts():
             found = True
         except (OSError, ValueError):
             pass
-    if not found:
+    return total if found else None
+
+
+def _rapl_watts():
+    global _last_rapl
+    total = rapl_total_direct()
+    if total is None and os.path.exists(HELPER_SOCK) and glob.glob(f"{HOST_SYS}/class/powercap/intel-rapl:*/energy_uj"):
+        try:
+            total = helper_call("GET", "/rapl", timeout=3).get("energy_uj")
+        except (httpx.HTTPError, OSError, RuntimeError, ValueError, LookupError):
+            total = None
+    if total is None:
         return None
     now = time.time()
     prev, _last_rapl = _last_rapl, (now, total)
@@ -274,11 +305,23 @@ _NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$")
 
 
 def container_action(name, action):
-    """Startet/stoppt/startet einen Container neu. Das Dashboard und der Agent selbst sind geschützt."""
+    """Startet/stoppt/startet einen Container neu (über den Helfer). Dashboard, Agent und Helfer sind geschützt."""
     if action not in CONTAINER_ACTIONS:
         raise ValueError(f"unbekannte Aktion {action}")
     if not _NAME_RE.match(name):
         raise ValueError("ungültiger Containername")
+    if use_helper():
+        return helper_call("POST", f"/docker/containers/{name}/{action}", timeout=70)
+    return docker_action_direct(name, action)
+
+
+def docker_action_direct(name, action):
+    if action not in CONTAINER_ACTIONS:
+        raise ValueError(f"unbekannte Aktion {action}")
+    if not _NAME_RE.match(name):
+        raise ValueError("ungültiger Containername")
+    if not os.path.exists(DOCKER_SOCK):
+        raise RuntimeError("kein Docker-Socket")
     with httpx.Client(transport=httpx.HTTPTransport(uds=DOCKER_SOCK), timeout=60) as c:
         r = c.get(f"http://docker/containers/{name}/json")
         if r.status_code == 404:
@@ -295,13 +338,31 @@ def container_action(name, action):
     return {"ok": True, "name": name, "action": action}
 
 
-def containers():
+def docker_list_direct():
     if not os.path.exists(DOCKER_SOCK):
-        return None
+        raise RuntimeError("kein Docker-Socket")
+    with httpx.Client(transport=httpx.HTTPTransport(uds=DOCKER_SOCK), timeout=3) as c:
+        r = c.get("http://docker/containers/json", params={"all": "true"})
+        r.raise_for_status()
+        return r.json()
+
+
+def docker_version_direct():
+    with httpx.Client(transport=httpx.HTTPTransport(uds=DOCKER_SOCK), timeout=3) as c:
+        r = c.get("http://docker/version")
+        r.raise_for_status()
+        return r.json().get("Version", "?")
+
+
+def containers():
     try:
-        with httpx.Client(transport=httpx.HTTPTransport(uds=DOCKER_SOCK), timeout=3) as c:
-            raw = c.get("http://docker/containers/json", params={"all": "true"}).json()
-    except (httpx.HTTPError, OSError):
+        if use_helper():
+            raw = helper_call("GET", "/docker/containers", timeout=5)
+        elif os.path.exists(DOCKER_SOCK):
+            raw = docker_list_direct()
+        else:
+            return None
+    except (httpx.HTTPError, OSError, RuntimeError, ValueError, LookupError):
         return None
     out = []
     cores = psutil.cpu_count() or 1

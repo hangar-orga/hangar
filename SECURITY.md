@@ -1,0 +1,80 @@
+# Security
+
+Hangar is an alpha. It manages machines, so it needs real permissions. This page says plainly what it can do, how
+that is limited, and what is still open. Found a problem? Please open a **private security advisory** on GitHub
+instead of a public issue.
+
+## What runs where
+
+| Part | Runs as | Can do |
+|---|---|---|
+| `hangar` (dashboard) | normal user (uid 10001), no capabilities, `no-new-privileges` | Web UI, collects stats, talks to agents/Proxmox/sensors, SSH terminal |
+| `hangar-helper` | root, **no network**, all capabilities dropped except `KILL`, read-only filesystem | Docker socket + reboot. Only reachable through a socket file shared with `hangar` |
+| `hangar-agent` (other hosts) | normal user, like the dashboard | Serves this host's stats over **HTTPS** with its own certificate |
+| `hangar-agent-helper` | like `hangar-helper` | Docker + reboot on that host, only what `AGENT_ACTIONS` allows |
+| `hangar-sensors` (Proxmox/bare Linux, optional) | root (systemd, hardened unit) | Temperatures, SMART, fans. HTTPS when installed with the current `install.sh` |
+
+### The Docker socket
+
+Whoever can talk to the Docker socket is effectively root on that host (they can start a container that mounts `/`).
+`:ro` on the mount does not change that. That is why the web app no longer has the socket. Only the helper has it,
+and the helper understands exactly these requests:
+
+- list containers (only name, image, state, ports, networks, compose project; **no** environment variables, mounts or other labels)
+- Docker version
+- start / stop / restart a container: only if allowed (`HELPER_ACTIONS`), never Hangar's own containers
+- reboot / shut down the host: only if allowed
+- read the CPU energy counter (RAPL)
+
+Everything else (create containers, exec, images, volumes, copying files out of containers, inspecting
+containers) does not exist in the helper. See `app/helper.py`.
+
+The helper on the dashboard host allows `containers,power` by default, so the buttons you switch on in the setup
+assistant work. The buttons still need `features.*` and the host's `actions` in config.yml. To narrow it down, set
+`HANGAR_HELPER_ACTIONS=` (nothing) or `=containers` in `.env`. On agent hosts the helper allows exactly
+`AGENT_ACTIONS` (empty by default).
+
+### Running without root
+
+The dashboard and agent containers start as root only long enough to give `./data` to user 10001 (and to create
+the agent certificate), then switch to that user for good. They still mount `/`, `/proc` and `/sys` read-only to
+read disk usage and stats, but as a normal user: `/etc/shadow`, `/root` and the users' `~/.ssh` are not readable.
+Emergency switch (not recommended): `RUN_AS_ROOT=1` in `.env`.
+
+## Connections and tokens
+
+- **Agents** speak HTTPS with a self-signed certificate created on first start (`./data/tls`).
+- **Pinning (trust on first use).** On first contact the dashboard remembers the certificate of each agent, of
+  Proxmox (with `verify_ssl: false`), of the sensors service and of Home Assistant, in `data/tls-pins.json`. It
+  works like SSH host keys. If a device later shows a different certificate, Hangar sends **nothing** to it (no
+  token) and shows "shows a different HTTPS certificate". After a reinstall you confirm the new certificate in the
+  setup assistant under *Self-test → Certificates* (needs a fresh sign-in).
+- An `http://` agent address is upgraded to `https://` automatically if the agent speaks HTTPS. This is checked
+  without sending the token.
+- Requests that carry a token never follow redirects.
+- Service checks ("is Jellyfin up?") do not verify certificates. They send no secrets and only check whether
+  something answers.
+- Over Tailscale everything is encrypted by WireGuard anyway. That is still the recommended setup.
+
+## Signing in
+
+- One admin account. Password hashed with scrypt, rate-limited sign-in, signed HttpOnly session cookies, optional
+  TOTP and passkeys.
+- Restart, shutdown, terminal, Proxmox permission setup and certificate resets need a sign-in from the last 10 minutes.
+- Use HTTPS for the dashboard itself (`tailscale serve --bg <port>` gives you a real certificate), especially when
+  you sign in from the LAN.
+
+## Known limits, honestly
+
+- **Hangar is a valuable target.** Whoever takes over the dashboard gets its SSH terminal key (`data/ssh`). It
+  can log in to every machine where you added it. Add it for a normal user with sudo instead of `root`
+  wherever you can, and only where you really want the terminal.
+- **One agent token for all agents.** If one agent host is compromised, its `.env` holds the token that the other
+  agents accept too. Per-host tokens are planned.
+- The Proxmox token can start/stop/reboot VMs once you ran "set up permissions".
+- First contact is trusted (TOFU). Add devices while you are in your own network or tailnet.
+- The dashboard runs with `network_mode: host` (Wake-on-LAN, real client IPs) and `pid: host` (per-container
+  stats). Both are needed for features, and both give an attacker more to look at, though not root.
+- Keep ports 8080 (or yours) and 8765 inside your LAN or tailnet. Never forward them on your router.
+- Secrets live in `.env` and `data/`. Both are git-ignored. Back up `data/` (login, history, SSH key,
+  certificates).

@@ -45,7 +45,7 @@ Es gibt ein Image mit zwei Modi:
 | Modus | Wo | Was |
 |---|---|---|
 | `dashboard` | ein Gerät, das immer läuft (z. B. ein Pi) | Weboberfläche. Fragt alle paar Sekunden alles ab und liest den eigenen Host direkt. |
-| `agent` | jeder weitere Linux-Host (VMs, weitere Pis, NAS) | Liefert nur `/agent/stats` auf Port 8765. Geschützt durch ein gemeinsames Token. |
+| `agent` | jeder weitere Linux-Host (VMs, weitere Pis, NAS) | Liefert nur `/agent/stats` auf Port 8765 über HTTPS. Geschützt durch ein gemeinsames Token. |
 
 Proxmox braucht keinen Agent, weil Hangar mit seiner API spricht. Hangar ist für ein privates Netz gedacht, also dein LAN oder
 [Tailscale](https://tailscale.com). Stell es nicht ins Internet.
@@ -113,7 +113,8 @@ docker compose up -d --build      # danach http://<host>:8080 öffnen
    ```bash
    docker compose -f docker-compose.agent.yml up -d --build
    ```
-   Danach den Host in `config.yml` mit `agent: http://<host>:8765` eintragen.
+   Danach den Host in `config.yml` mit `agent: https://<host>:8765` eintragen (der Agent erzeugt sein eigenes
+   Zertifikat, Hangar merkt es sich beim ersten Kontakt).
 3. **Proxmox (optional).** Lege auf dem Proxmox-Host ein Nur-Lese-API-Token an:
    ```bash
    pveum user add hangar@pve
@@ -200,10 +201,17 @@ Unter **Einstellungen → Benachrichtigungen → Test senden** prüfst du, ob es
   - Sitzungs-Cookies sind signiert und HttpOnly.
   - TOTP und Passkeys sind optional.
 - Neustart, Herunterfahren, Terminal und ähnliche Aktionen verlangen eine Anmeldung aus den letzten 10 Minuten.
-- Der Docker-Socket ist eingebunden, und `:ro` macht die Docker-API **nicht** schreibgeschützt.
-  Port 8080 und Agent-Port 8765 deshalb nur im LAN oder Tailnet lassen.
-  Die Steuerung bleibt aus, bis du sie einschaltest.
+- Hangar selbst läuft als normaler Benutzer. Den Docker-Socket hat nur ein kleiner Helfer ohne Netzwerk, und der
+  erlaubt nichts außer Auflisten und Starten/Stoppen/Neustarten.
+- Agents sprechen HTTPS. Hangar merkt sich beim ersten Kontakt das Zertifikat jedes Geräts und schickt nie ein
+  Token an ein anderes.
+- Port 8080 und Agent-Port 8765 nur im LAN oder Tailnet lassen. Die Steuerung bleibt aus, bis du sie einschaltest.
+- Details, auch was noch offen ist: [SECURITY.de.md](SECURITY.de.md).
 - Geheimnisse liegen in `.env` und `data/`. Beides ignoriert git.
+
+## Roadmap
+
+Was als Nächstes kommt: [ROADMAP.de.md](ROADMAP.de.md).
 
 ## Wie es entstanden ist
 

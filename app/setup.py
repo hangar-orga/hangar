@@ -36,7 +36,7 @@ import httpx
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
-from . import alerts, hoststats, power, terminal
+from . import alerts, hoststats, power, terminal, tlspin
 from .auth import require_elevated
 
 log = logging.getLogger("hangar.setup")
@@ -342,16 +342,18 @@ def check_nic_wol():
 
 
 def check_docker():
-    sock = hoststats.DOCKER_SOCK
-    if not os.path.exists(sock):
-        return res("off", "docker_nosocket")
     try:
-        with httpx.Client(transport=httpx.HTTPTransport(uds=sock), timeout=3) as c:
-            r = c.get("http://docker/version")
-            r.raise_for_status()
-            return res("ok", "docker_ok", version=r.json().get("Version", "?"))
+        if hoststats.use_helper():
+            ver = hoststats.helper_call("GET", "/docker/version", timeout=5).get("Version", "?")
+        elif os.path.exists(hoststats.DOCKER_SOCK):
+            ver = hoststats.docker_version_direct()
+        else:
+            return res("off", "docker_nosocket")
+        return res("ok", "docker_ok", version=ver)
     except PermissionError:
         return res("off", "docker_perm")
+    except (LookupError, RuntimeError) as e:
+        return res("off", "docker_error", err=str(e)[:120])
     except (httpx.HTTPError, OSError, ValueError) as e:
         return res("off", "docker_error", err=str(e)[:120])
 
@@ -802,8 +804,7 @@ async def check_remote(entry, agent_token=""):
         out["ssh"] = res("off", "ssh_none")
     if entry.get("agent"):
         try:
-            async with httpx.AsyncClient(timeout=8) as c:
-                r = await c.get(f"{entry['agent'].rstrip('/')}/agent/capabilities", headers={"X-Agent-Token": agent_token})
+            r = await tlspin.agent_request(entry["agent"], "GET", "/agent/capabilities", agent_token, timeout=8)
             if r.status_code == 404:
                 out["agent"] = res("partial", "agent_old")
             elif r.status_code in (401, 403):
@@ -812,7 +813,8 @@ async def check_remote(entry, agent_token=""):
                 r.raise_for_status()
                 agent = r.json()
                 out["via"].append("agent")
-                out["agent"] = res("ok", "agent_ok")
+                # Antwortet, aber unverschlüsselt im Heimnetz: das Token könnte mitgelesen werden
+                out["agent"] = res("ok", "agent_ok") if tlspin.is_private_transport(str(r.request.url)) else res("partial", "agent_plain")
                 out.setdefault("info", {k: (agent.get("host") or {}).get(k) for k in ("hostname", "os", "arch", "nic", "ip")})
                 amac = ((agent.get("host") or {}).get("mac") or "").lower()
                 if "mac" not in out and power.MAC_RE.match(amac):
@@ -975,7 +977,22 @@ def make_router(state, auth_store, auth_enabled, agent_token_fn):
             "alerts": {"locked": meta.get("alerts_locked", False), "configured": bool(al.get("ntfy") or al.get("webhook")),
                        "server": server or "https://ntfy.sh", "topic": topic, "lang": sa.get("lang", "de")},
             "pubkey": terminal.public_key(),
+            "tls_pins": tlspin.listing(),
         }
+
+    class TlsForget(BaseModel):
+        key: str
+
+    @r.post("/tls-forget")
+    def tls_forget(body: TlsForget, request: Request):
+        """Gemerktes HTTPS-Zertifikat vergessen: beim nächsten Kontakt wird das aktuelle gemerkt."""
+        require_elevated(auth_store, request, auth_enabled)
+        if not tlspin.forget(body.key):
+            raise HTTPException(404, "Zertifikat nicht gefunden.")
+        tlspin.agent_probe_reset("http://" + body.key)
+        log.warning("HTTPS-Zertifikat von %s vergessen (wird beim nächsten Kontakt neu gemerkt)", body.key)
+        poke()
+        return {"ok": True}
 
     @r.post("/selftest")
     async def run_selftest():

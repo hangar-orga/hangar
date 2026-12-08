@@ -36,7 +36,10 @@ Object.assign(I18N.de, {
   scanFound: "{n} Geräte in {nets} ({s} s)", scanNone: "Nichts gefunden.", scanNoNet: "Kein lokales Netz (IPv4 mit Standardroute) gefunden – Geräte bitte über Tailscale oder manuell hinzufügen.", scanBridge: "Hinweis: Hangar läuft nicht im Host-Netz – der Scan sieht nur das Docker-Netz.",
   hint_proxmox: "Proxmox", "hint_hangar-agent": "Hangar-Agent", "hint_raspberry-pi": "Raspberry Pi",
   devName: "Name", devAddress: "IP-Adresse oder Hostname", devMac: "MAC-Adresse (für Wake-on-LAN)", devAgent: "Hangar-Agent (optional)",
-  devAgentHint: "Nur wenn auf dem Gerät ein Hangar-Agent läuft, z. B. http://192.168.1.20:8765 – dann gibt es CPU, RAM und Container.",
+  devAgentHint: "Nur wenn auf dem Gerät ein Hangar-Agent läuft, z. B. https://192.168.1.20:8765 – dann gibt es CPU, RAM und Container. Das Zertifikat des Agents merkt sich Hangar beim ersten Kontakt.",
+  tlsTitle: "Zertifikate", tlsText: "Hangar merkt sich beim ersten Kontakt das HTTPS-Zertifikat jedes Geräts (wie SSH) und schickt Tokens nur an genau dieses Gerät. Hast du ein Gerät neu installiert, bestätige sein neues Zertifikat hier.",
+  tlsForget: "Neu bestätigen", tlsConfirm: "Zertifikat von {key} vergessen? Beim nächsten Kontakt merkt sich Hangar das Zertifikat, das das Gerät dann zeigt. Mach das nur, wenn du das Gerät neu installiert hast.",
+  tlsForgotten: "Vergessen – wird beim nächsten Kontakt neu gemerkt.",
   devAdvanced: "Erweitert", devAdd: "Hinzufügen und prüfen", devAdding: "Füge hinzu und prüfe …", devAdded: "{name} hinzugefügt.",
   devList: "Hinzugefügt", devNone: "Noch keine Geräte. Du kannst diesen Schritt auch überspringen.", devRemove: "Entfernen",
   devRemoveAsk: "{name} entfernen?", keyInstalled: "Schlüssel eingetragen.", keyFailed: "Schlüssel nicht eingetragen: {err}",
@@ -90,7 +93,7 @@ Object.assign(I18N.de, {
   cap_ssh_unreachable: "Nicht erreichbar: {err}", cap_ssh_hostkey: "Host-Schlüssel hat sich geändert! (Terminal → Schlüssel vergessen)",
   cap_ssh_none: "Kein SSH-Zugang angegeben – nur Status und Wake-on-LAN.",
   cap_agent_ok: "Agent antwortet.", cap_agent_old: "Agent ist älter und kennt die Prüfung noch nicht – bitte aktualisieren.",
-  cap_agent_auth: "Agent lehnt das Token ab (AGENT_TOKEN prüfen).", cap_agent_unreachable: "Agent nicht erreichbar.",
+  cap_agent_auth: "Agent lehnt das Token ab (AGENT_TOKEN prüfen).", cap_agent_plain: "Agent antwortet, aber unverschlüsselt (http) im Heimnetz – das Token kann mitgelesen werden. Agent aktualisieren (spricht dann HTTPS) oder über Tailscale verbinden.", cap_agent_unreachable: "Agent nicht erreichbar.",
   cap_reach_ok: "Antwortet ({ms} ms).", cap_reach_off: "Antwortet nicht.", cap_not_checked: "Nicht geprüft.",
 });
 Object.assign(I18N.en, {
@@ -127,7 +130,10 @@ Object.assign(I18N.en, {
   scanFound: "{n} devices in {nets} ({s} s)", scanNone: "Nothing found.", scanNoNet: "No local network (IPv4 with a default route) found – please add devices via Tailscale or manually.", scanBridge: "Note: Hangar does not run in the host network – the scan only sees the Docker network.",
   hint_proxmox: "Proxmox", "hint_hangar-agent": "Hangar agent", "hint_raspberry-pi": "Raspberry Pi",
   devName: "Name", devAddress: "IP address or hostname", devMac: "MAC address (for Wake-on-LAN)", devAgent: "Hangar agent (optional)",
-  devAgentHint: "Only if a Hangar agent runs on the device, e.g. http://192.168.1.20:8765 – then you get CPU, RAM and containers.",
+  devAgentHint: "Only if a Hangar agent runs on the device, e.g. https://192.168.1.20:8765 – then you get CPU, RAM and containers. Hangar remembers the agent's certificate on first contact.",
+  tlsTitle: "Certificates", tlsText: "On first contact Hangar remembers each device's HTTPS certificate (like SSH) and sends tokens only to exactly that device. If you reinstalled a device, confirm its new certificate here.",
+  tlsForget: "Confirm again", tlsConfirm: "Forget the certificate of {key}? On the next contact Hangar remembers whatever certificate the device shows then. Only do this if you reinstalled the device.",
+  tlsForgotten: "Forgotten – will be remembered again on next contact.",
   devAdvanced: "Advanced", devAdd: "Add and check", devAdding: "Adding and checking …", devAdded: "{name} added.",
   devList: "Added", devNone: "No devices yet. You can also skip this step.", devRemove: "Remove",
   devRemoveAsk: "Remove {name}?", keyInstalled: "Key added.", keyFailed: "Key not added: {err}",
@@ -181,7 +187,7 @@ Object.assign(I18N.en, {
   cap_ssh_unreachable: "Unreachable: {err}", cap_ssh_hostkey: "Host key changed! (Terminal → forget host key)",
   cap_ssh_none: "No SSH access given – status and Wake-on-LAN only.",
   cap_agent_ok: "Agent answers.", cap_agent_old: "Agent is older and does not know the check yet – please update it.",
-  cap_agent_auth: "Agent rejects the token (check AGENT_TOKEN).", cap_agent_unreachable: "Agent unreachable.",
+  cap_agent_auth: "Agent rejects the token (check AGENT_TOKEN).", cap_agent_plain: "Agent answers, but unencrypted (http) on your LAN – the token can be sniffed. Update the agent (it then speaks HTTPS) or connect via Tailscale.", cap_agent_unreachable: "Agent unreachable.",
   cap_reach_ok: "Answers ({ms} ms).", cap_reach_off: "Does not answer.", cap_not_checked: "Not checked.",
 });
 
@@ -298,6 +304,15 @@ function checkRow(key, c) {
   return `<div class="wz-check ${st === "ok" ? "ok" : ""}"><span class="wz-ic">${icon(CHECK_ICON[key] || "check")}</span>
     <div><b>${t("ck_" + key)}</b><p class="muted">${esc(capText(c))}</p></div>${capBadge(c)}</div>`;
 }
+function tlsPins() {
+  const pins = WZ.st?.tls_pins || [];
+  if (!pins.length) return "";
+  return `<h3 class="wz-h3">${t("tlsTitle")}</h3><p class="muted">${t("tlsText")}</p>
+    <div class="wz-checks">${pins.map((p) => `<div class="wz-check"><span class="wz-ic">${icon("server")}</span>
+      <div><b>${esc(p.key)}</b><p class="muted"><code>SHA-256 ${esc((p.sha256 || "").slice(0, 23))}…</code></p></div>
+      <button type="button" class="btn small" data-wz="tlsforget" data-key="${esc(p.key)}">${t("tlsForget")}</button></div>`).join("")}</div>`;
+}
+
 function step2() {
   const st = WZ.st?.selftest;
   if (!st) return `<p class="muted wz-loading">${icon("restart")}${t("wzChecking")}</p>`;
@@ -316,6 +331,7 @@ function step2() {
       <button type="button" class="btn small" data-wz="rerun">${icon("restart")}${t("wzRerun")}</button></div>
     <p class="muted">${t("wzChecksIntro")}</p>
     <div class="wz-checks">${CHECK_ORDER.map((k) => checkRow(k, C[k])).join("")}</div>
+    ${tlsPins()}
     <h3 class="wz-h3">${t("wzFeatures")}</h3><p class="muted">${t("wzFeaturesText")}</p>
     <form id="wz-local" class="wz-form" autocomplete="off">
       ${WZ.st.managed_hosts ? `<label>${t("wzHostName")}<input name="name" value="${esc(WZ.st.local?.name || h.hostname || "")}" maxlength="40"></label>` : ""}
@@ -364,7 +380,7 @@ function devForm() {
       <pre class="snippet selectable" id="wz-keycmd">${esc(cmd)}</pre>
       <button type="button" class="btn small" data-wz="copykey">${t("termCopyCmd")}</button></details>
     <details class="wz-more"><summary>${t("devAdvanced")}</summary>
-      <label>${t("devAgent")}<input name="agent" value="${esc(f.agent || "")}" autocapitalize="none" spellcheck="false" placeholder="http://192.168.1.20:8765"></label>
+      <label>${t("devAgent")}<input name="agent" value="${esc(f.agent || "")}" autocapitalize="none" spellcheck="false" placeholder="https://192.168.1.20:8765"></label>
       <p class="hint">${t("devAgentHint")}</p></details>
     <p class="auth-error" id="wz-err" role="alert">${esc(WZ.msg)}</p>
     <button class="btn primary wide" type="submit" ${WZ.busy ? "disabled" : ""}>${WZ.busy ? `${icon("restart")}${t("devAdding")}` : `${icon("plusbox")}${t("devAdd")}`}</button>
@@ -651,6 +667,11 @@ document.addEventListener("click", async (e) => {
       return;
     }
     if (act === "rerun") { WZ.st.selftest = null; renderWizard(); return; }
+    if (act === "tlsforget") {
+      if (!confirm(t("tlsConfirm", { key: b.dataset.key }))) return;
+      await elevated(() => api("/api/setup/tls-forget", { key: b.dataset.key }));
+      await loadSetup(); renderWizard(); toast(t("tlsForgotten")); return;
+    }
     if (act === "ts") { WZ.ts = null; loadTs(); return; }
     if (act === "scan") {
       WZ.scanning = true; renderWizard();

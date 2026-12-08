@@ -9,6 +9,8 @@ services:
     labels:
       hangar.protect: "true"       # Hangar never lets you stop itself from its own UI
     pid: host                      # needed to read RAM per container (see host processes)
+    security_opt: ["no-new-privileges:true"]   # Hangar drops root at start and can never get it back
+    depends_on: [helper]
     env_file: .env
     environment:
       MODE: dashboard
@@ -23,9 +25,38 @@ services:
       - /proc:/host/proc:ro
       - /sys:/host/sys:ro
       - /:/hostfs:ro
-      # Note: ":ro" does NOT stop Docker API commands. Whether Hangar may control containers is decided by
-      # features.container_actions and the per-host "actions" in config.yml (both off by default).
-      - /var/run/docker.sock:/var/run/docker.sock:ro
+      # No Docker socket here: the helper below has it and only lets through what Hangar needs.
+      - hangar-run:/run/hangar
       # Tailscale (optional): lets the setup assistant list the devices in your tailnet (Hangar only reads the status).
       # Without Tailscale on the host this folder stays empty and the assistant shows a hint.
       - /var/run/tailscale:/var/run/tailscale:ro
+
+  # The only part with the Docker socket and root. No network at all, reachable only through a socket file in
+  # the shared volume. It can list containers and start/stop/restart them (never Hangar itself), reboot/shut down
+  # this host and read the CPU energy counter - nothing else (no new containers, no files, no passwords of other
+  # containers). See app/helper.py and SECURITY.md.
+  helper:
+    build: .
+    image: ${HANGAR_IMAGE:-hangar:latest}
+    container_name: hangar-helper
+    restart: unless-stopped
+    labels:
+      hangar.protect: "true"
+    environment:
+      MODE: helper
+      # What the helper allows at most. The buttons still need features.* and the host's "actions" in config.yml.
+      # Lock it down further with HANGAR_HELPER_ACTIONS= (nothing) or =containers in .env.
+      HELPER_ACTIONS: ${HANGAR_HELPER_ACTIONS-containers,power}
+    network_mode: none
+    pid: host                      # only for reboot/shutdown (signal to systemd)
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [KILL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /sys:/host/sys:ro          # CPU energy counter (Intel/AMD), root-only on current kernels
+      - hangar-run:/run/hangar
+
+volumes:
+  hangar-run:

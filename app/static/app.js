@@ -9,9 +9,9 @@ const I18N = {
   de: {
     loading: "lädt …", asOf: "Stand {time}", unreachableRetry: "Dashboard nicht erreichbar, versuche es erneut …",
     overview: "Übersicht", services: "Dienste", network: "Netzwerk", refresh: "Aktualisieren", pullRefresh: "Loslassen zum Aktualisieren",
-    err_timeout: "antwortet nicht (Zeitüberschreitung)", err_unreachable: "ist nicht erreichbar", err_auth: "lehnt den Zugriff ab (Token falsch?)",
+    err_timeout: "antwortet nicht (Zeitüberschreitung)", err_unreachable: "ist nicht erreichbar", err_auth: "lehnt den Zugriff ab (Token falsch?)", err_tls_changed: "zeigt ein anderes HTTPS-Zertifikat als sonst",
     err_http: "meldet einen Fehler", err_other: "Abfrage fehlgeschlagen",
-    errHint_timeout: "Startet gerade, ist aus oder Tailscale ist getrennt.", errHint_unreachable: "Aus, Agent gestoppt oder falsche Adresse.",
+    errHint_timeout: "Startet gerade, ist aus oder Tailscale ist getrennt.", errHint_unreachable: "Aus, Agent gestoppt oder falsche Adresse.", errHint_tls_changed: "Hangar sendet dorthin nichts mehr. Neu installiert? Dann im Assistenten unter Selbsttest > Zertifikate neu bestätigen.",
     errHint_auth: "AGENT_TOKEN bzw. Proxmox-Token prüfen.", errHint_http: "Details im Log des Dashboards.", errHint_other: "Details im Log des Dashboards.",
     ports: "Ports", actions: "Aktionen", ctStart: "Starten", ctStop: "Stoppen", ctRestart: "Neu starten",
     confirmStop: "Container „{name}“ auf {host} stoppen?", confirmRestart: "Container „{name}“ auf {host} neu starten?",
@@ -64,9 +64,9 @@ const I18N = {
   en: {
     loading: "loading …", asOf: "Updated {time}", unreachableRetry: "Dashboard unreachable, retrying …",
     overview: "Overview", services: "Services", network: "Network", refresh: "Refresh", pullRefresh: "Release to refresh",
-    err_timeout: "is not responding (timeout)", err_unreachable: "is unreachable", err_auth: "denies access (wrong token?)",
+    err_timeout: "is not responding (timeout)", err_unreachable: "is unreachable", err_auth: "denies access (wrong token?)", err_tls_changed: "shows a different HTTPS certificate than before",
     err_http: "reports an error", err_other: "query failed",
-    errHint_timeout: "Booting, switched off or Tailscale disconnected.", errHint_unreachable: "Off, agent stopped or wrong address.",
+    errHint_timeout: "Booting, switched off or Tailscale disconnected.", errHint_unreachable: "Off, agent stopped or wrong address.", errHint_tls_changed: "Hangar sends nothing there anymore. Reinstalled? Then confirm it again in the assistant under Self-test > Certificates.",
     errHint_auth: "Check AGENT_TOKEN or the Proxmox token.", errHint_http: "See the dashboard log.", errHint_other: "See the dashboard log.",
     ports: "Ports", actions: "Actions", ctStart: "Start", ctStop: "Stop", ctRestart: "Restart",
     confirmStop: "Stop container “{name}” on {host}?", confirmRestart: "Restart container “{name}” on {host}?",

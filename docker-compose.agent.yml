@@ -1,5 +1,7 @@
 # Hangar agent for every additional host (second Pi, VM, NAS ...).
-# Start: docker compose -f docker-compose.agent.yml up -d
+# Start: docker compose -f docker-compose.agent.yml up -d --build
+# The agent speaks HTTPS with its own certificate (created on first start in ./data/tls). Enter it in the
+# dashboard as https://<host>:8765 - the dashboard remembers the certificate on first contact.
 services:
   agent:
     build: .
@@ -9,15 +11,44 @@ services:
     labels:
       hangar.protect: "true"
     pid: host                      # needed to read RAM per container
+    security_opt: ["no-new-privileges:true"]
+    depends_on: [agent-helper]
     env_file: .env
     environment:
       MODE: agent
       # Allow control from the dashboard (off by default): AGENT_ACTIONS=containers,power in .env
       AGENT_ACTIONS: ${AGENT_ACTIONS:-}
+      AGENT_TLS: ${AGENT_TLS:-1}   # 0 = plain HTTP (only behind Tailscale or for testing)
       PORT: ${AGENT_PORT:-8765}
     network_mode: host             # so network throughput is the host's
     volumes:
+      - ./data:/data               # the agent's HTTPS certificate
       - /proc:/host/proc:ro
       - /sys:/host/sys:ro
       - /:/hostfs:ro
-      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - hangar-agent-run:/run/hangar
+
+  # Only part with the Docker socket and root, no network. Allows exactly what AGENT_ACTIONS allows (see app/helper.py).
+  agent-helper:
+    build: .
+    image: ${HANGAR_IMAGE:-hangar:latest}
+    container_name: hangar-agent-helper
+    restart: unless-stopped
+    labels:
+      hangar.protect: "true"
+    environment:
+      MODE: helper
+      HELPER_ACTIONS: ${AGENT_ACTIONS:-}
+    network_mode: none
+    pid: host                      # only for reboot/shutdown
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [KILL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /sys:/host/sys:ro
+      - hangar-agent-run:/run/hangar
+
+volumes:
+  hangar-agent-run:

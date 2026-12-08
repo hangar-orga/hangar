@@ -19,6 +19,8 @@ import time
 
 import httpx
 
+from . import tlspin
+
 SETTINGS_FILE = os.environ.get("SETTINGS_FILE", os.path.join(os.path.dirname(os.environ.get("AUTH_FILE", "/data/auth.json")), "settings.json"))
 HOST_PROC = "/host/proc" if os.path.isdir("/host/proc") else "/proc"
 POWER_ROLE = "DashboardPower"
@@ -151,7 +153,22 @@ def send_wol(mac, broadcast=None):
 
 # ---------------------------------------------------------------- Lokaler Host: systemd
 def host_power(action):
-    """Sauberer Neustart/Herunterfahren über systemd (PID 1 im Host, braucht pid: host)."""
+    """Neustart/Herunterfahren dieses Hosts. Läuft über den Helfer (nur der darf Signale an systemd schicken)."""
+    from . import hoststats
+    if hoststats.use_helper() or (os.path.exists(hoststats.HELPER_SOCK) and os.getuid() != 0):
+        if action not in ("reboot", "shutdown"):
+            raise ValueError("unbekannte Aktion")
+        try:
+            return hoststats.helper_call("POST", f"/power/{action}", timeout=20)
+        except PermissionError as e:
+            raise RuntimeError(str(e))
+        except LookupError as e:
+            raise RuntimeError(str(e))
+    return host_power_direct(action)
+
+
+def host_power_direct(action):
+    """Sauberer Neustart/Herunterfahren über systemd (PID 1 im Host, braucht pid: host und root)."""
     sig = {"reboot": signal.SIGRTMIN + 5, "shutdown": signal.SIGRTMIN + 4}.get(action)
     if sig is None:
         raise ValueError("unbekannte Aktion")
@@ -163,10 +180,11 @@ def host_power(action):
 
 
 # ---------------------------------------------------------------- Proxmox
-def _pve_client(pve, auth_headers=None):
-    headers = auth_headers or {"Authorization": f"PVEAPIToken={pve['token_id']}={pve['token_secret']}"}
-    return httpx.AsyncClient(base_url=pve["url"].rstrip("/") + "/api2/json", headers=headers,
-                             verify=pve.get("verify_ssl", True), timeout=20)
+async def _pve_client(pve, auth_headers=None, **kw):
+    """Client für die Proxmox-API. Selbstsigniertes Zertifikat (verify_ssl: false): beim ersten Mal gemerkt."""
+    headers = {"Authorization": f"PVEAPIToken={pve['token_id']}={pve['token_secret']}"} if auth_headers is None else auth_headers
+    return tlspin.PinnedClient(pve["url"], await tlspin.proxmox_verify(pve), base_url=pve["url"].rstrip("/") + "/api2/json",
+                               headers=headers, timeout=20, **kw)
 
 
 def _pve_error(r):
@@ -180,7 +198,7 @@ def _pve_error(r):
 
 async def pve_lan_ip(pve, node):
     """Heimnetz-IP des Nodes: Interface mit Gateway (meist vmbr0)."""
-    async with _pve_client(pve) as c:
+    async with await _pve_client(pve) as c:
         r = await c.get(f"/nodes/{node}/network")
         if r.status_code >= 400:
             raise RuntimeError(_pve_error(r))
@@ -192,7 +210,7 @@ async def pve_lan_ip(pve, node):
 
 async def pve_permissions(pve):
     """Welche Energie-Rechte hat der Token? {"node": bool, "vm": bool}"""
-    async with _pve_client(pve) as c:
+    async with await _pve_client(pve) as c:
         r = await c.get("/access/permissions", params={"path": "/"})
         if r.status_code >= 400:
             raise RuntimeError(_pve_error(r))
@@ -204,7 +222,7 @@ async def pve_node_power(pve, node, action):
     cmd = {"reboot": "reboot", "shutdown": "shutdown"}.get(action)
     if not cmd:
         raise ValueError("unbekannte Aktion")
-    async with _pve_client(pve) as c:
+    async with await _pve_client(pve) as c:
         r = await c.post(f"/nodes/{node}/status", data={"command": cmd})
     if r.status_code >= 400:
         raise RuntimeError(_pve_error(r))
@@ -215,7 +233,7 @@ async def pve_guest_power(pve, node, kind, vmid, action):
     if action not in ("start", "shutdown", "reboot", "stop"):
         raise ValueError("unbekannte Aktion")
     path = "qemu" if kind == "vm" else "lxc"
-    async with _pve_client(pve) as c:
+    async with await _pve_client(pve) as c:
         r = await c.post(f"/nodes/{node}/{path}/{int(vmid)}/status/{action}")
     if r.status_code >= 400:
         raise RuntimeError(_pve_error(r))
@@ -227,7 +245,7 @@ async def pve_setup_power_role(pve, username, password, otp=""):
     user = pve["token_id"].split("!")[0]
     if "@" not in username:
         username += "@pam"
-    async with httpx.AsyncClient(base_url=pve["url"].rstrip("/") + "/api2/json", verify=pve.get("verify_ssl", True), timeout=20) as c:
+    async with await _pve_client(pve, auth_headers={}) as c:   # Admin-Passwort nur an das gemerkte Zertifikat
         form = {"username": username, "password": password}
         if otp:
             form["otp"] = otp
