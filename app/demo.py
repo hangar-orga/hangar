@@ -32,6 +32,7 @@ def _ct(name, image, project, state="running", health=None):
             "net_mode": "host" if ports is None and name in _PORTS else f"{project}_default",
             "networks": [] if ports is None and name in _PORTS else [{"name": f"{project}_default", "ip": f"172.18.0.{seed % 200 + 2}"}],
             "ports": [{"public": a, "private": b, "proto": c} for a, b, c in (ports or [])],
+            "web": [8123] if name == "homeassistant" else [],
             "cpu": _w("ct" + name, seed % 9 + 0.5, 1.5, 0, 100) if running else None,
             "mem": (seed % 7 + 1) * 90 * 1024 ** 2 if running else None}
 
@@ -58,6 +59,7 @@ def _host(name, hostname, cores, mem_total, disk_total, disk_used, cpu_base, mem
         "temp": _w(name + "t", temp_base, 1.5, 30, 90) if temp_base else None,
         "uptime": up, "net_rx": _w(name + "rx", 400_000, 300_000, 0, 5e7), "net_tx": _w(name + "tx", 90_000, 60_000, 0, 5e7),
         "containers": containers,
+        "web": [{"port": 8123, "scheme": "http", "title": "Home Assistant"}, {"port": 19999, "scheme": "http", "title": "Netdata"}] if name == "pi-ha" else [],
     }}
 
 

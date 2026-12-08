@@ -27,6 +27,10 @@ iOS only allows widgets for native apps. The free app **Scriptable** fills that 
 
 For the lock screen: long-press it → Customize → Widgets → Scriptable → "Hangar".
 
+**Widget editor:** in Hangar under **Settings → Widget** you choose theme, accent colour, content blocks and their order,
+values, hosts and heading, with a preview. The widget picks changes up by itself (copy the script once after updating
+from 0.2.4 or older). All widgets share these settings. By default they show:
+
 | Size | Shows |
 |---|---|
 | small | overall status, CPU bar per host, first problem |
@@ -44,6 +48,10 @@ The data comes from `GET /api/widget?token=…` (compact JSON). You can use it f
 
 **Web-App:** Hangar in **Safari** öffnen und Teilen → **Zum Home-Bildschirm** tippen.
 Mit `sudo tailscale serve --bg 8080` auf dem Hangar-Host bekommst du HTTPS. Damit funktionieren Passkeys und der Offline-Start.
+
+**Widget-Editor:** In Hangar unter **Einstellungen → Widget** wählst du Theme, Akzentfarbe, Inhalte und Reihenfolge,
+Werte, Hosts und Überschrift, mit Vorschau. Das Widget übernimmt Änderungen selbst (nach dem Update von 0.2.4 oder älter
+das Skript einmal neu kopieren). Alle Widgets teilen sich diese Einstellungen.
 
 **Widgets:**
 

@@ -31,5 +31,5 @@ def test_session_signing(tmp_path):
     tok = store.make_session()
     assert store.check_session(tok)
     assert not store.check_session(tok[:-2] + "xx")
-    elev = store.make_elev()
+    elev = store.make_elev(["password"])
     assert store.elev_until(elev) > time.time()

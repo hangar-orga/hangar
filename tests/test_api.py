@@ -62,3 +62,31 @@ def test_app_files_are_always_revalidated(c):
     for url in urls:
         r = c.get(url)
         assert r.status_code == 200 and r.headers["cache-control"] == "no-cache"
+
+
+def test_app_lock_and_confirm(c):
+    login = {"username": "admin", "password": "a-long-password"}
+    c.post("/api/auth/login", json=login)
+    policy = {"app": "password", "terminal": "strong", "power": "strong", "containers": "password", "every": [], "lock_after": 1}
+    assert c.post("/api/auth/policy", json=policy).status_code == 200
+    try:
+        c.cookies.delete("hd_unlock")
+        assert c.get("/api/overview").status_code == 423
+        assert c.get("/api/auth/state").json()["widget_token"] is None
+        assert c.post("/api/auth/passkey/register/begin", json={}).status_code == 423
+        assert c.post("/api/auth/confirm", json={"password": "wrong-password", "purpose": "unlock"}).status_code == 401
+        assert c.post("/api/auth/confirm", json={"password": login["password"], "purpose": "unlock"}).status_code == 200
+        assert c.get("/api/overview").status_code == 200
+        # entsperren allein bestätigt keine Aktion
+        c.cookies.delete("hd_elev")
+        r = c.post("/api/hosts/pi-ha/containers/beszel/restart")
+        assert r.status_code == 403 and r.json()["detail"]["area"] == "containers"
+        # und ohne Bestätigung lassen sich weder Regeln noch Passkeys ändern
+        assert c.post("/api/auth/policy", json={**policy, "app": "off"}).status_code == 403
+        assert c.post("/api/auth/totp/begin", json={}).status_code == 403
+        assert c.delete("/api/auth/passkey/x").status_code == 403
+        c.post("/api/auth/confirm", json={"password": login["password"]})
+        assert c.post("/api/hosts/pi-ha/containers/beszel/restart").status_code == 200
+    finally:
+        c.post("/api/auth/login", json=login)
+        assert c.post("/api/auth/policy", json={**policy, "app": "auto", "containers": "off"}).status_code == 200

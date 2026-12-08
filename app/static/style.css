@@ -833,3 +833,178 @@ dialog.sheet.wide { width: min(640px, calc(100vw - 24px)); }
 .stat .value .mac { display: block; font-size: 13px; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 .stat { min-width: 0; }
 dialog.sheet .pwa-grid { margin-top: 10px; }
+
+/* ---------------------------------------------------------------- iOS-Look, Glas und eigenes Foto */
+dialog.sheet::backdrop { background: rgba(0,0,0,.32); -webkit-backdrop-filter: blur(16px) saturate(1.2); backdrop-filter: blur(16px) saturate(1.2); }
+
+/* iOS: Apples Systemfarben, wechselt mit Hell/Dunkel des iPhones */
+:root[data-theme="ios"] {
+  color-scheme: light;
+  --bg: #f2f2f7; --bg-glow: transparent; --surface-1: #ffffff; --surface-2: #f2f2f7; --surface-3: #e5e5ea;
+  --border: transparent; --grid: #e5e5ea; --track: #e5e5ea; --text-primary: #000000; --text-secondary: #6c6c70;
+  --shadow: none; --radius: 20px;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="ios"] {
+    color-scheme: dark;
+    --bg: #000000; --surface-1: #1c1c1e; --surface-2: #2c2c2e; --surface-3: #3a3a3c; --grid: #38383a; --track: #38383a;
+    --text-primary: #ffffff; --text-secondary: #98989f; --accent-l: 12%;
+    --c-cpu: #338ced; --c-mem: #e76624; --c-disk: #9887ef; --c-power: #00b894; --c-temp: #e8609f;
+    --c-rx: #338ced; --c-tx: #e76624; --good-ink: #53c556; --critical-ink: #ef6f70;
+  }
+}
+
+/* Glas: durchscheinende Flächen vor weichem Farbverlauf. "photo" nutzt dasselbe Glas vor dem eigenen Bild */
+:root[data-theme="glass-day"], :root[data-theme="photo"][data-photo="light"] {
+  color-scheme: light;
+  --bg: #dfe6f5; --bg-glow: transparent;
+  --surface-1: rgba(255,255,255,.55); --surface-2: rgba(255,255,255,.45); --surface-3: rgba(255,255,255,.7);
+  --border: rgba(255,255,255,.75); --grid: rgba(20,30,60,.10); --track: rgba(20,30,60,.12);
+  --text-primary: #10131c; --text-secondary: #3f4657; --radius: 22px;
+  --shadow: inset 0 1px 0 rgba(255,255,255,.8), 0 8px 28px rgba(40,50,90,.12);
+}
+:root[data-theme="glass-night"], :root[data-theme="photo"][data-photo="dark"] {
+  color-scheme: dark;
+  --bg: #0b0d1a; --bg-glow: transparent;
+  --surface-1: rgba(30,34,52,.48); --surface-2: rgba(255,255,255,.08); --surface-3: rgba(255,255,255,.14);
+  --border: rgba(255,255,255,.14); --grid: rgba(255,255,255,.10); --track: rgba(255,255,255,.14);
+  --text-primary: #f5f6fa; --text-secondary: #c0c4d4; --radius: 22px; --accent-l: 18%;
+  --shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 10px 30px rgba(0,0,0,.28);
+  --c-cpu: #5aa7ff; --c-mem: #ff8a4c; --c-disk: #ab9cff; --c-power: #2ed3ac; --c-temp: #ff7db6;
+  --c-rx: #5aa7ff; --c-tx: #ff8a4c; --good-ink: #6fe07a; --critical-ink: #ff8f90;
+}
+:root[data-theme^="glass"] body, :root[data-theme="photo"] body { background: transparent; }
+:root[data-theme^="glass"], :root[data-theme="photo"] { background: var(--bg); }
+:root[data-theme^="glass"] body::before, :root[data-theme="photo"] body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; }
+:root[data-theme="glass-day"] body::before { background:
+  radial-gradient(70vmax 50vmax at 0% 0%, rgba(120,170,255,.75), transparent 65%),
+  radial-gradient(60vmax 45vmax at 100% 15%, rgba(255,150,200,.65), transparent 65%),
+  radial-gradient(70vmax 55vmax at 30% 100%, rgba(120,225,200,.65), transparent 65%); }
+:root[data-theme="glass-night"] body::before { background:
+  radial-gradient(70vmax 50vmax at 0% 0%, rgba(55,110,255,.55), transparent 65%),
+  radial-gradient(60vmax 45vmax at 100% 20%, rgba(190,70,220,.45), transparent 65%),
+  radial-gradient(70vmax 55vmax at 25% 100%, rgba(0,170,160,.40), transparent 65%); }
+:root[data-theme="photo"] body::before { background: var(--photo) center / cover no-repeat; }
+:root[data-theme="photo"][data-photo="dark"] body::before { box-shadow: inset 0 0 0 100vmax rgba(0,0,0,.28); }
+:root[data-theme="photo"][data-photo="light"] body::before { box-shadow: inset 0 0 0 100vmax rgba(255,255,255,.18); }
+:root:is([data-theme^="glass"], [data-theme="photo"]) :is(.card, .stat, .svc, .icon-btn, .seg, select, .chart, .wz-card) {
+  -webkit-backdrop-filter: blur(22px) saturate(1.7); backdrop-filter: blur(22px) saturate(1.7); }
+:root:is([data-theme^="glass"], [data-theme="photo"]) .appbar { background: color-mix(in srgb, var(--bg) 40%, transparent); border-color: var(--border); }
+/* Fenster und Tooltips brauchen mehr Deckkraft, sonst liest man sie nicht */
+:root:is([data-theme="glass-day"], [data-theme="photo"][data-photo="light"]) :is(dialog.sheet, .tip, .toast) {
+  background: rgba(248,249,253,.9); -webkit-backdrop-filter: blur(30px); backdrop-filter: blur(30px); }
+:root:is([data-theme="glass-night"], [data-theme="photo"][data-photo="dark"]) :is(dialog.sheet, .tip, .toast) {
+  background: rgba(24,27,42,.88); -webkit-backdrop-filter: blur(30px); backdrop-filter: blur(30px); }
+
+/* Icon-Auswahl und Foto-Knöpfe */
+.logo img { width: 100%; height: 100%; border-radius: inherit; display: block; }
+.icon-choices { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; max-width: 340px; }
+.icon-opt { border: 2px solid transparent; border-radius: 15px; padding: 2px; background: none; cursor: pointer; aspect-ratio: 1; }
+.icon-opt img { width: 100%; height: 100%; border-radius: 11px; display: block; border: 1px solid var(--border); }
+.icon-opt[aria-pressed="true"] { border-color: var(--accent-ui); }
+.photo-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+
+/* ---------------------------------------------------------------- Einklappen und Anordnen */
+#overview { display: flex; flex-direction: column; }
+#overview > section { min-width: 0; }
+#overview > .arrange-row { order: 99; display: flex; gap: 8px; justify-content: center; margin-top: 22px; }
+.sec-toggle { background: none; border: 0; padding: 6px 0; cursor: pointer; display: flex; align-items: center; gap: 8px; color: var(--text-secondary); }
+.sec-toggle h2 { margin: 0; }
+.sec-toggle::after { content: "›"; font-size: 17px; line-height: 1; transform: rotate(90deg); transition: transform .18s; }
+section.closed .sec-toggle::after { transform: rotate(0); }
+section.closed .sec-body, section.closed #host-view { display: none; }
+.move { display: inline-flex; gap: 4px; }
+.move button { min-width: 34px; height: 30px; border-radius: 9px; border: 1px solid var(--accent-ui); background: var(--surface-2);
+  color: var(--text-primary); font-size: 15px; cursor: pointer; }
+.move button:disabled { opacity: .25; cursor: default; }
+.section-head > .move { margin-left: auto; }
+body.arranging :is(#totals .stat, #hosts > .card) { position: relative; outline: 1.5px dashed var(--accent-ui); outline-offset: -1px; }
+body.arranging #totals .stat > .move, body.arranging #hosts > .card > .move { position: absolute; right: 6px; bottom: 6px; z-index: 2; }
+body.arranging #totals .stat { padding-bottom: 42px; }
+body.arranging #hosts > .card { padding-bottom: 50px; }
+body.arranging #host-view { display: none; }
+
+.set-sec { border-bottom: 1px solid var(--border); }
+.set-sec:last-child { border-bottom: 0; }
+.set-sec:has(> .set-sec-body > div:only-child:empty) { display: none; }
+.set-sec > summary { display: flex; align-items: center; gap: 10px; min-height: 50px; cursor: pointer; list-style: none; font-weight: 600; font-size: 14px; }
+.set-sec > summary::-webkit-details-marker { display: none; }
+.set-sec > summary .icon { color: var(--accent-ui); width: 18px; height: 18px; }
+.set-sec > summary .chev { margin-left: auto; font-size: 20px; color: var(--text-secondary); transition: transform .18s; }
+.set-sec[open] > summary .chev { transform: rotate(90deg); }
+.set-sec-body { padding: 2px 0 16px; }
+.set-sec-body > div > h3:first-child { display: none; }   /* Überschrift steht schon in der Klappe */
+section.closed > .section-head { margin: 10px 0 0; }
+
+/* ---------------------------------------------------------------- Widget-Editor */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { border: 1px solid var(--border); background: var(--surface-2); color: var(--text-primary); border-radius: 999px; padding: 6px 13px; min-height: 34px; cursor: pointer; font-size: 13px; }
+.chip[aria-pressed="true"] { border-color: var(--accent-ui); background: var(--accent-soft); font-weight: 600; }
+.swatch { width: 36px; height: 36px; border-radius: 11px; border: 1px solid var(--border); cursor: pointer; padding: 0; }
+.swatch[aria-pressed="true"] { outline: 2.5px solid var(--accent-ui); outline-offset: 2px; }
+.wprev-wrap { display: flex; justify-content: center; padding: 10px 0; }
+/* Vorschau bleibt beim Einstellen sichtbar (das große Widget wäre dafür zu hoch) */
+.wprev-wrap:has(.wprev.small, .wprev.medium) { position: sticky; top: -6px; z-index: 3; background: var(--surface-1); margin: 0 -4px; }
+:root:is([data-theme^="glass"], [data-theme="photo"]) .wprev-wrap { -webkit-backdrop-filter: blur(30px); backdrop-filter: blur(30px); }
+.wprev { border-radius: 22px; padding: 13px; overflow: hidden; font-size: 11px; display: flex; flex-direction: column; gap: 6px;
+  box-shadow: 0 8px 26px rgba(0,0,0,.28); border: 1px solid var(--border); }
+.wprev.small { width: 158px; height: 158px; }
+.wprev.medium { width: 330px; max-width: 100%; height: 158px; }
+.wprev.large { width: 330px; max-width: 100%; height: 346px; }
+.wp-line { display: flex; justify-content: space-between; align-items: center; gap: 6px; white-space: nowrap; }
+.wp-line b { overflow: hidden; text-overflow: ellipsis; }
+.wp-host { display: flex; flex-direction: column; gap: 3px; margin-bottom: 5px; }
+.wp-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 4px; }
+.wp-bar { display: block; height: 5px; border-radius: 3px; overflow: hidden; }
+.wp-bar > i { display: block; height: 100%; border-radius: 3px; }
+.wp-cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.wp-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; min-height: 0; flex: 1; overflow: hidden; }
+.wp-two > div { min-width: 0; }
+.wp-foot { white-space: nowrap; }
+.wp-svc { display: grid; gap: 3px; }
+.wp-svc.two { grid-template-columns: 1fr 1fr; }
+.wp-svc small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wp-ok { color: var(--good); font-weight: 600; }
+.wblock { display: flex; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--border); }
+.wblock .wz-toggle { flex: 1; border: 0; }
+.wtitle { width: 100%; font-size: 16px; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-primary); }
+/* Nur der Inhalt scrollt: Überschrift und Schließen bleiben sichtbar, und "sticky" im Inhalt funktioniert */
+dialog.sheet[open] { display: flex; flex-direction: column; overflow: hidden; }
+dialog.sheet > .sheet-head { flex: none; }
+dialog.sheet > .sheet-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+
+/* ---------------------------------------------------------------- Kein versehentliches Zoomen, wählbare Größe */
+html, body, button, a, input, select, textarea, label, summary { touch-action: manipulation; }   /* kein Doppeltipp-Zoom */
+@media (pointer: coarse) { input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea { font-size: 16px !important; } }  /* iOS zoomt sonst beim Antippen */
+:root[data-size="s"] { --ui-zoom: .9; }
+:root[data-size="l"] { --ui-zoom: 1.12; }
+:root[data-size="xl"] { --ui-zoom: 1.24; }
+/* Das Terminal bleibt ausgenommen: xterm misst Zeichen selbst */
+.appbar-inner, body:not(.term-mode) main, .errors, .sheet-body, .sheet-head, .auth > *, .wizard > * { zoom: var(--ui-zoom, 1); }
+/* Bei großer Schrift: nichts ragt über den Rand */
+main .seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.services > * { min-width: 0; }
+@media (max-width: 560px) { .services { grid-template-columns: repeat(2, minmax(0, 1fr)); } .svc > * { overflow: hidden; text-overflow: ellipsis; } }
+:root:is([data-size="l"], [data-size="xl"]) .stat .sub { white-space: normal; overflow: visible; line-height: 1.3; }   /* umbrechen statt abschneiden */
+
+/* Netzwerk: lange Adressen (IP:Port) müssen auch am Handy passen */
+.net-sub { margin: 12px 0 4px; font-size: 12px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: .05em; }
+.net-table td { overflow-wrap: anywhere; }
+.net-table .ports .chip { white-space: nowrap; }
+@media (max-width: 560px) {
+  .net-card .net-table thead { display: none; }
+  .net-card .net-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 10px; border-bottom: 1px solid var(--border); padding: 6px 0; }
+  .net-card .net-table td { border: 0; padding: 2px 0; }
+  .net-card .net-table td.ports { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+  .net-card .net-table td:nth-child(3) { grid-column: 1 / -1; font-size: 11px; }
+}
+
+/* ---------------------------------------------------------------- Bestätigen, Sperre, Regeln */
+.confirm-box { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+.confirm-fields { display: flex; flex-direction: column; gap: 10px; }
+.confirm-fields[hidden] { display: none; }
+.pol { display: flex; flex-direction: column; gap: 12px; }
+.pol-row { display: flex; flex-direction: column; gap: 6px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+.pol-row select { font: inherit; font-size: 16px; width: 100%; padding: 9px 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-primary); }
+dialog.sheet form.sheet-body.auth-card.flat { padding: 6px 18px 18px; }

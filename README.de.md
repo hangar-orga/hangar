@@ -35,20 +35,25 @@ Spezialwerkzeuge können in ihrem Gebiet mehr. Hangar will die eine Stelle sein,
 - **Alles auf einen Blick.** CPU, RAM, Platten, Temperatur, Stromschätzung, Netzwerk, Laufzeit, Container, Proxmox-Nodes, VMs und LXCs.
 - **Verlauf** bis 30 Tage, mit Diagrammen für jede Maschine (gespeichert in SQLite).
 - **Dienst-Kacheln** mit Erreichbarkeits-Check und Antwortzeit.
-- **Netzwerk-Seite.** LAN- und Tailscale-IPs jeder Maschine und die Ports, die jeder Container öffnet. Ein Tipp auf einen Port öffnet ihn.
+- **Netzwerk-Seite.** LAN- und Tailscale-IPs jeder Maschine und zu jeder Weboberfläche ein antippbares `IP:Port`, auch bei
+  Containern im Host-Netz und bei Programmen ohne Docker. Neue Dienste erscheinen von selbst.
 - **Steuerung, nur wenn du sie freigibst.** Container starten, stoppen und neu starten. Hosts, Proxmox-Nodes und VMs neu starten oder
   herunterfahren. **Wake-on-LAN** mit automatischer MAC-Erkennung.
 - **Terminal im Browser.** SSH auf deine Maschinen, mit Befehls-Bausteinen per Fingertipp und einer Sondertasten-Leiste fürs Handy.
-  Dafür musst du dich frisch anmelden.
+  Vorher bestätigst du dich.
 - **Hardware-Sensoren** für den Proxmox-Host: Temperaturen, **SMART**-Werte und Selbsttests, Lüfterdrehzahlen und **Lüfterkurven** zum Ziehen mit dem Finger.
 - **Push-Nachrichten** über [ntfy](https://ntfy.sh) oder einen Webhook, wenn ein Host, Dienst oder Container ausfällt, eine Platte voll wird
   oder es zu warm wird. Du bekommst eine Nachricht, wenn es kaputtgeht, und eine, wenn es wieder läuft.
-- **Anmeldung.** Passwort, Authenticator-App (TOTP) und **Passkeys** (Face ID / Touch ID). Heikle Aktionen fragen nach einer erneuten Anmeldung.
+- **Anmeldung und App-Sperre.** Passwort, Authenticator-App (TOTP) und **Passkeys** (Face ID / Touch ID). Hangar kann sich
+  sperren, wenn du die App verlässt, und du legst je Bereich fest, was verlangt wird ([Details](#app-sperre-und-bestätigungen)).
 - **iPhone zuerst.**
   - Lässt sich als Web-App mit eigenem Icon installieren.
   - Zum Aktualisieren herunterziehen.
-  - Widgets für Home- und Sperrbildschirm über [Scriptable](https://scriptable.app).
-- **13 Themes** (von OLED-Schwarz bis Synthwave), 5 Akzentfarben, Deutsch und Englisch.
+  - Widgets für Home- und Sperrbildschirm über [Scriptable](https://scriptable.app), mit **Widget-Editor**: Theme, Inhalt,
+    Reihenfolge, Werte und Hosts, mit Vorschau.
+  - Vier Schriftgrößen, kein versehentliches Zoomen.
+- **So angeordnet, wie du willst.** Bereiche einklappen, Bereiche, Kacheln und Host-Karten verschieben.
+- **17 Themes** (von OLED-Schwarz bis Glas, auch mit eigenem Foto), 15 App-Icons, 5 Akzentfarben, Deutsch und Englisch.
 - **Klein.**
   - Ein Docker-Image mit etwa 60 MB RAM.
   - Kein Build-Schritt, kein Node, kein externes CDN.
@@ -90,7 +95,7 @@ Läuft auf Debian, Raspberry Pi OS (64-Bit, Lite reicht) und Ubuntu, auf einem P
 
 ```bash
 sudo apt update && sudo apt install -y git
-git clone https://github.com/aaron-delo/hangar.git && cd hangar
+git clone https://github.com/hangar-orga/hangar.git && cd hangar
 ./install.sh
 ```
 
@@ -127,7 +132,7 @@ nur einmal dazu, diesen Schlüssel zu hinterlegen, und wird nie gespeichert. Neu
 ### Mit Fake-Daten ausprobieren
 
 ```bash
-git clone https://github.com/aaron-delo/hangar.git && cd hangar
+git clone https://github.com/hangar-orga/hangar.git && cd hangar
 cp .env.example .env && sed -i.bak 's/^DEMO=0/DEMO=1/' .env
 touch config.yml
 docker compose up -d --build      # danach http://<host>:8080 öffnen
@@ -180,6 +185,12 @@ hosts:
 Bei Agents kommt der zweite Schalter in die `.env` des jeweiligen Hosts: `AGENT_ACTIONS=containers,power`.
 Den eigenen Container lässt Hangar nie stoppen.
 
+### Weboberflächen auf der Netzwerk-Seite
+
+Es ist nichts einzustellen: Hangar schaut sich die offenen Ports jedes Hosts an und fragt jeden lokal nach einer Webseite.
+Wird ein Container im Host-Netz seinem Port nicht zugeordnet, gib ihm das Label `hangar.port: "1234"`.
+Agenten brauchen dafür den aktuellen Stand.
+
 ### Terminal
 
 Beim ersten Öffnen eines Terminals erzeugt Hangar einen eigenen SSH-Schlüssel und zeigt die passende `authorized_keys`-Zeile zum Kopieren.
@@ -225,6 +236,21 @@ Unter **Einstellungen → Benachrichtigungen → Test senden** prüfst du, ob es
 - **Widgets.** Scriptable installieren, dann in Hangar **Einstellungen → Sicherheit → iPhone-Widget → Skript kopieren** tippen.
   Details stehen in [widgets/README.md](widgets/README.md).
 
+## App-Sperre und Bestätigungen
+
+Unter **Einstellungen → Sicherheit → Wann nachfragen?** legst du je Bereich fest, was Hangar verlangt:
+
+| Bereich | Voreinstellung | Auswahl |
+|---|---|---|
+| App öffnen | automatisch: Passkey, sobald Zwei-Faktor und ein Passkey da sind | aus, Passkey, Code, Passwort (+ Code), Passkey oder Passwort; Sperre nach 1, 5, 15 oder 60 Minuten Abwesenheit |
+| Terminal | Passkey oder Passwort, 10 Minuten gemerkt | nur Passkey, Code, Passwort (+ Code); auf Wunsch jedes Mal |
+| Neustart, Ausschalten, Lüfter | wie Terminal | wie Terminal |
+| Container starten / stoppen | keine Nachfrage | wie Terminal, oder aus |
+
+„Passkey oder Passwort“ heißt: ein Passkey, oder Passwort plus Code, wenn Zwei-Faktor an ist. Aussperren kannst du dich
+nicht: Zum Ändern der Regeln reicht immer Passwort plus Code. Passkeys (Face ID) brauchen eine `https://`-Adresse mit
+Namen, z. B. über `tailscale serve`; eine reine IP-Adresse genügt nicht.
+
 ## Sicherheit
 
 - Hangar hat ein einziges Admin-Konto.
@@ -232,7 +258,9 @@ Unter **Einstellungen → Benachrichtigungen → Test senden** prüfst du, ob es
   - Anmeldeversuche sind begrenzt.
   - Sitzungs-Cookies sind signiert und HttpOnly.
   - TOTP und Passkeys sind optional.
-- Neustart, Herunterfahren, Terminal und ähnliche Aktionen verlangen eine Anmeldung aus den letzten 10 Minuten.
+- Neustart, Herunterfahren, Terminal und ähnliche Aktionen verlangen eine frische Bestätigung (Voreinstellung: aus den
+  letzten 10 Minuten).
+- Optionale App-Sperre, vom Server durchgesetzt. Zwei-Faktor, Passkeys und diese Regeln zu ändern verlangt immer eine Bestätigung.
 - Hangar selbst läuft als normaler Benutzer. Den Docker-Socket hat nur ein kleiner Helfer ohne Netzwerk, und der
   erlaubt nichts außer Auflisten und Starten/Stoppen/Neustarten.
 - Agents sprechen HTTPS. Hangar merkt sich beim ersten Kontakt das Zertifikat jedes Geräts und schickt nie ein

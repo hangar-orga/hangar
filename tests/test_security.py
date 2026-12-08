@@ -183,3 +183,81 @@ def test_module_on_never_exceeds_config(monkeypatch):
     from app import setup
     monkeypatch.setattr(setup, "load", lambda: {"modules": {"terminal": True}, "features": {"terminal": True}})
     assert setup.merge_config({"features": {"terminal": False}})["features"]["terminal"] is False
+
+
+# ---------------------------------------------------------------- Widget-Editor
+def test_widget_config_rejects_junk():
+    from app import widgetcfg
+    c = widgetcfg.clean({"theme": "../x", "accent": "red;}", "blocks": ["hosts", "evil", "hosts"], "metrics": "cpu",
+                         "title": "x" * 99, "hosts": ["a"] * 50})
+    assert c["theme"] == "auto" and c["accent"] == "" and c["blocks"] == ["hosts"]
+    assert c["metrics"] == list(widgetcfg.METRICS) and len(c["title"]) == 24 and len(c["hosts"]) == 20
+
+
+def test_widget_config_roundtrip():
+    from app import widgetcfg
+    widgetcfg.save({"theme": "nord", "accent": "#D63C80", "blocks": []})
+    st = widgetcfg.style()
+    assert st["theme"] == "nord" and st["accent"] == "#d63c80" and st["blocks"] == [] and len(st["colors"]) == 2
+    widgetcfg.save({})
+
+
+# ---------------------------------------------------------------- Weboberflächen im Netzwerk-Tab
+def test_listening_ports_skip_internal_only():
+    from app import webports
+    text = ("  sl  local_address rem_address st\n"
+            "   0: 00000000:1F98 00000000:0000 0A x\n"     # 0.0.0.0:8088
+            "   1: 0100007F:6987 00000000:0000 0A x\n"     # 127.0.0.1:27015 -> nicht erreichbar
+            "   2: 0F02000A:0050 00000000:0000 0A x\n"     # 10.0.2.15:80
+            "   4: 0F02000A:CBE7 00000000:0000 0A x\n"     # 10.0.2.15:52199 -> interner Port
+            "   3: 00000000:0016 00000000:0000 01 x\n")    # Verbindung, lauscht nicht
+    assert webports.parse_listening(text) == {8088: "127.0.0.1", 80: "10.0.2.15"}
+
+
+def test_web_ports_assigned_without_guessing():
+    from app import webports
+    web = [{"port": p, "scheme": "http", "title": ""} for p in (8080, 8088, 9000)]
+    def ct(**kw):
+        return {"net_mode": "host", "state": "running", **kw}
+    cts = [ct(_exposed=[8080], _own_port=8088), ct(_exposed=[8080]), ct(_exposed=[9000]), ct(_exposed=[9000])]
+    webports.assign(cts, web)
+    assert [c["web"] for c in cts] == [[8088], [8080], [], []]
+    assert not any(k.startswith("_") for c in cts for k in c)
+
+
+# ---------------------------------------------------------------- Regeln: wann wird was verlangt
+def _store(tmp_path, totp=False, passkeys=0, **policy):
+    from app.auth import AuthStore
+    st = AuthStore(str(tmp_path / "auth.json"))
+    st.data["user"] = {"name": "a", "pw": "x", "sv": 0, "totp": "JBSWY3DPEHPK3PXP" if totp else None,
+                       "passkeys": [{"id": str(i)} for i in range(passkeys)]}
+    st.data["policy"] = policy
+    return st
+
+
+def test_policy_methods(tmp_path):
+    st = _store(tmp_path, totp=True, passkeys=1, terminal="totp", power="passkey")
+    assert st.mode("app") == "passkey"                                   # automatisch, sobald beides da ist
+    assert st.confirmed("terminal", st.make_elev(["totp"]))
+    assert not st.confirmed("terminal", st.make_elev(["passkey"]))
+    assert not st.confirmed("power", st.make_elev(["password", "totp"])) and st.confirmed("power", st.make_elev(["passkey"]))
+    # Regeln ändern: ein Code allein oder nur das Passwort reichen nie
+    assert not st.confirmed("admin", st.make_elev(["totp"])) and not st.confirmed("admin", st.make_elev(["password"]))
+    assert st.confirmed("admin", st.make_elev(["password", "totp"]))
+    assert st.confirmed("containers", None)                              # Standard: aus
+
+
+def test_policy_never_requires_something_that_does_not_exist(tmp_path):
+    st = _store(tmp_path, terminal="totp", power="passkey")
+    assert st.mode("app") == "off" and st.mode("terminal") == "password" and st.mode("power") == "strong"
+
+
+def test_every_time_and_lock(tmp_path, monkeypatch):
+    import time
+    st = _store(tmp_path, totp=True, passkeys=1, every=["terminal"])
+    elev, unlock = st.make_elev(["passkey"]), st.make_unlock()
+    assert st.confirmed("terminal", elev) and not st.locked(unlock) and st.locked(None) and st.locked(elev)
+    now = time.time()
+    monkeypatch.setattr(time, "time", lambda: now + 90)
+    assert not st.confirmed("terminal", elev) and st.confirmed("power", elev)
+    assert st.locked(unlock)                                             # 1 Minute weg -> gesperrt
