@@ -4,6 +4,8 @@
 //
 // Widget parameter (optional, when editing the widget): another Hangar address, e.g.
 //   http://192.168.1.10:8080
+//
+// Look and content (theme, blocks, values, hosts) are set in Hangar: Settings > Widget. No need to copy again after changes.
 const DEFAULT_URL = "http://hangar.local:8080";
 // Widget token from Hangar: Settings > Security > iPhone widget
 const WIDGET_TOKEN = "HIER-EINFUEGEN";
@@ -89,12 +91,31 @@ function bar(stack, pct, width, base) {
   img.imageSize = new Size(width, h);
 }
 
+// Settings from the Hangar widget editor
+let STYLE = { blocks: ["hosts", "services", "problems", "counts"], metrics: ["cpu", "mem", "disk", "temp"], hosts: [], title: "", accent: "" };
+let GRADIENT = null;
+function applyStyle(s) {
+  if (!s) return;
+  STYLE = { ...STYLE, ...s };
+  if (!s.colors) return;
+  const [light, dark] = s.colors;
+  const dyn = (k) => Color.dynamic(new Color(light[k]), new Color(dark[k]));
+  C.bg = dyn("bg"); C.text = dyn("text"); C.muted = dyn("muted"); C.track = dyn("track");
+  if (light.bg !== light.bg2 || dark.bg !== dark.bg2) GRADIENT = [dyn("bg"), dyn("bg2")];
+}
+const shows = (block) => STYLE.blocks.includes(block);
+const wants = (metric) => STYLE.metrics.includes(metric);
+function pickHosts(d, max) {
+  const chosen = STYLE.hosts.length ? STYLE.hosts.map((n) => d.hosts.find((h) => h.name === n)).filter(Boolean) : d.hosts;
+  return chosen.slice(0, max);
+}
+
 function header(w, d, stale) {
   const row = w.addStack();
   row.centerAlignContent();
   dot(row, stale ? C.muted : d.ok ? C.good : C.bad, 9);
   row.addSpacer(5);
-  txt(row, d.title, 13, C.text, "bold");
+  txt(row, STYLE.title || d.title, 13, STYLE.accent ? new Color(STYLE.accent) : C.text, "bold");
   row.addSpacer();
   txt(row, stale ? "offline" : timeAgo(d.updated), 10, C.muted);
 }
@@ -109,14 +130,16 @@ function hostRow(w, h, barWidth, compact) {
   txt(top, h.name, 11, C.text, "semibold");
   top.addSpacer();
   if (!h.online) { txt(top, "offline", 10, C.bad); return; }
-  txt(top, `${h.cpu}%${h.temp != null && !compact ? ` \u00b7 ${Math.round(h.temp)}\u00b0` : ""}`, 10, C.muted);
+  const head = [compact && wants("cpu") ? `${h.cpu}%` : "", wants("temp") && h.temp != null ? `${Math.round(h.temp)}\u00b0` : ""];
+  txt(top, head.filter(Boolean).join(" \u00b7 "), 10, C.muted);
   s.addSpacer(3);
   const bars = s.addStack();
   bars.centerAlignContent();
+  const values = [["cpu", "CPU", h.cpu, C.cpu], ["mem", "RAM", h.mem, C.ram], ["disk", "Disk", h.disk, C.disk]].filter((x) => wants(x[0]));
   if (compact) {
-    bar(bars, h.cpu, barWidth);
+    if (values.length) bar(bars, values[0][2], barWidth, values[0][3]);
   } else {
-    for (const [label, v, color] of [["CPU", h.cpu, C.cpu], ["RAM", h.mem, C.ram], ["Disk", h.disk, C.disk]]) {
+    for (const [, label, v, color] of values) {
       const col = bars.addStack();
       col.layoutVertically();
       bar(col, v, barWidth, color);
@@ -203,6 +226,7 @@ async function build() {
     return w;
   }
 
+  applyStyle(d?.style);
   w.backgroundColor = C.bg;
   w.setPadding(12, 12, 12, 12);
   if (!d) {
@@ -215,45 +239,65 @@ async function build() {
     return w;
   }
 
+  if (GRADIENT) {
+    const g = new LinearGradient();
+    g.colors = GRADIENT; g.locations = [0, 1];
+    g.startPoint = new Point(0, 0); g.endPoint = new Point(1, 1);
+    w.backgroundGradient = g;
+  }
   header(w, d, stale);
   w.addSpacer(8);
 
-  if (family === "small") {
-    for (const h of d.hosts.slice(0, 3)) { hostRow(w, h, 120, true); w.addSpacer(6); }
-    w.addSpacer();
-    problems(w, d, 1);
-  } else if (family === "medium") {
+  // blocks in the order chosen in the editor
+  const draw = {
+    hosts: (box) => {
+      const large = family === "large";
+      for (const h of pickHosts(d, large ? 4 : 3)) {
+        hostRow(box, h, large ? 82 : family === "medium" ? 130 : 120, !large);
+        box.addSpacer(large ? 8 : 6);
+      }
+    },
+    services: (box) => services(box, d, family === "large" ? 8 : 6, family === "large" ? 2 : 1),
+    problems: (box) => problems(box, d, family === "small" ? 1 : family === "medium" ? 3 : 2),
+    counts: (box) => counts(box, d),
+  };
+  let blocks = STYLE.blocks.slice();
+  if (family === "small") blocks = blocks.filter((b) => b !== "counts" && !(b === "services" && shows("hosts")));
+  if (family === "medium") {
+    // two columns: the first block left, the rest right, counts at the bottom
+    const main = blocks.filter((b) => b !== "counts" && !(b === "services" && shows("hosts")));
     const body = w.addStack();
     const left = body.addStack(); left.layoutVertically();
-    for (const h of d.hosts.slice(0, 3)) { hostRow(left, h, 130, true); left.addSpacer(6); }
-    body.addSpacer(12);
-    const right = body.addStack(); right.layoutVertically();
-    problems(right, d, 3);
-    w.addSpacer();
-    counts(w, d);
-  } else {
-    for (const h of d.hosts.slice(0, 4)) { hostRow(w, h, 82, false); w.addSpacer(8); }
-    w.addSpacer(2);
-    const sv = w.addStack(); sv.layoutVertically();
-    const grid = d.services.list.slice(0, 8);
-    for (let i = 0; i < grid.length; i += 2) {
-      const row = sv.addStack(); row.centerAlignContent();
-      for (const s of grid.slice(i, i + 2)) {
-        const cell = row.addStack(); cell.size = new Size(140, 16); cell.centerAlignContent();
-        dot(cell, s.up ? C.good : C.bad, 6); cell.addSpacer(4);
-        txt(cell, s.name, 10, C.text);
-        cell.addSpacer();
-        if (s.up) txt(cell, `${s.ms} ms`, 9, C.muted);
-        row.addSpacer(8);
-      }
-      sv.addSpacer(2);
+    if (main[0]) draw[main[0]](left);
+    if (main.length > 1) {
+      body.addSpacer(12);
+      const right = body.addStack(); right.layoutVertically();
+      for (const b of main.slice(1)) draw[b](right);
     }
     w.addSpacer();
-    problems(w, d, 2);
-    w.addSpacer(4);
-    counts(w, d);
+    if (shows("counts")) counts(w, d);
+  } else {
+    blocks.forEach((b, i) => { draw[b](w); if (i < blocks.length - 1) w.addSpacer(6); });
+    w.addSpacer();
   }
   return w;
+}
+
+function services(box, d, max, columns) {
+  const sv = box.addStack(); sv.layoutVertically();
+  const grid = d.services.list.slice(0, max);
+  for (let i = 0; i < grid.length; i += columns) {
+    const row = sv.addStack(); row.centerAlignContent();
+    for (const s of grid.slice(i, i + columns)) {
+      const cell = row.addStack(); cell.size = new Size(140, 16); cell.centerAlignContent();
+      dot(cell, s.up ? C.good : C.bad, 6); cell.addSpacer(4);
+      txt(cell, s.name, 10, C.text);
+      cell.addSpacer();
+      if (s.up) txt(cell, `${s.ms} ms`, 9, C.muted);
+      row.addSpacer(8);
+    }
+    sv.addSpacer(2);
+  }
 }
 
 const widget = await build();

@@ -34,20 +34,25 @@ Specialised tools can do more in their own field. Hangar wants to be the one pla
 - **Everything at a glance.** CPU, RAM, disks, temperature, power estimate, network, uptime, containers, Proxmox nodes, VMs and LXCs.
 - **History** for up to 30 days, with charts for every machine (stored in SQLite).
 - **Service tiles** with a reachability check and response time.
-- **Network page.** LAN and Tailscale IPs of every machine, plus the ports each container exposes. Tap a port to open it.
+- **Network page.** LAN and Tailscale IPs of every machine and a tappable `IP:port` for every web interface, including
+  containers in host network mode and programs installed without Docker. New services show up by themselves.
 - **Control, opt-in only.** Start, stop and restart containers. Restart or shut down hosts, Proxmox nodes and VMs.
   **Wake-on-LAN** with automatic MAC detection.
 - **Terminal in the browser.** SSH into your machines, with one-tap command snippets and a special-key bar for the phone.
-  It needs a fresh sign-in.
+  It asks you to confirm first.
 - **Hardware sensors** for the Proxmox host: temperatures, **SMART** values and self-tests, fan speeds and **fan curves** you drag with your finger.
 - **Push notifications** via [ntfy](https://ntfy.sh) or a webhook when a host, service or container goes down, a disk fills up or it gets hot.
   You get one message when it breaks and another when it's fine again.
-- **Sign-in.** Password, authenticator app (TOTP) and **passkeys** (Face ID / Touch ID). Risky actions ask you to sign in again.
+- **Sign-in and app lock.** Password, authenticator app (TOTP) and **passkeys** (Face ID / Touch ID). Hangar can lock
+  itself when you leave the app, and you choose what each area asks for ([details](#app-lock-and-confirmations)).
 - **Phone first.**
   - Installs as an app with its own icon on iPhone and Android.
   - Pull to refresh.
-  - Home and lock screen **widgets** via [Scriptable](https://scriptable.app).
-- **13 themes** (from OLED black to Synthwave), 5 accent colours, German and English.
+  - Home and lock screen **widgets** via [Scriptable](https://scriptable.app), with a **widget editor**: theme, content,
+    order, values and hosts, with a live preview.
+  - Four text sizes; no accidental zooming.
+- **Arrange it your way.** Collapse sections, move sections, tiles and host cards.
+- **17 themes** (from OLED black to glass, even with your own photo), 15 app icons, 5 accent colours, German and English.
 - **Small.**
   - One Docker image of about 60 MB RAM.
   - No build step, no Node, no external CDN.
@@ -92,7 +97,7 @@ Runs on Debian, Raspberry Pi OS (64-bit, Lite is fine) and Ubuntu, on a Pi, a mi
 
 ```bash
 sudo apt update && sudo apt install -y git
-git clone https://github.com/aaron-delo/hangar.git && cd hangar
+git clone https://github.com/hangar-orga/hangar.git && cd hangar
 ./install.sh
 ```
 
@@ -128,7 +133,7 @@ that key and is never stored. Restart and shut down are only offered when `sudo 
 ### Try it with fake data
 
 ```bash
-git clone https://github.com/aaron-delo/hangar.git && cd hangar
+git clone https://github.com/hangar-orga/hangar.git && cd hangar
 cp .env.example .env && sed -i.bak 's/^DEMO=0/DEMO=1/' .env
 touch config.yml
 docker compose up -d --build      # then open http://<host>:8080
@@ -181,6 +186,12 @@ hosts:
 For agents, the second switch goes in that host's `.env`: `AGENT_ACTIONS=containers,power`.
 Hangar never lets you stop its own container.
 
+### Web interfaces on the network page
+
+Nothing to configure: Hangar looks at the listening ports of each host and asks each one locally for a web page.
+If a container in host network mode is not matched to its port, give it the label `hangar.port: "1234"`.
+Agents need the current version for this.
+
 ### Terminal
 
 The first time you open a terminal, Hangar creates its own SSH key and shows the matching `authorized_keys` line to copy.
@@ -225,6 +236,21 @@ alerts:
 - **HTTPS.** Run `tailscale serve --bg 8080` to give Hangar a real `https://…ts.net` address. You need HTTPS for passkeys and offline start.
 - **Widgets.** Install Scriptable, then in Hangar tap **Settings → Security → iPhone widget → Copy script**. Details are in [widgets/README.md](widgets/README.md).
 
+## App lock and confirmations
+
+**Settings → Security → When to ask?** sets per area what Hangar asks for:
+
+| Area | Default | Choices |
+|---|---|---|
+| Opening the app | automatic: passkey, once two-factor and a passkey exist | off, passkey, authenticator code, password (+ code), passkey or password; locks after 1, 5, 15 or 60 minutes away |
+| Terminal | passkey or password, remembered 10 minutes | passkey only, code, password (+ code); optionally every time |
+| Reboot, shutdown, fans | same as terminal | same |
+| Starting / stopping containers | no confirmation | same, or off |
+
+"Passkey or password" means a passkey, or the password plus the code if two-factor is on. You cannot lock yourself out:
+changing the rules always accepts password plus code. Passkeys (Face ID) need an `https://` address with a host name,
+for example via `tailscale serve`; a plain IP address is not enough.
+
 ## Security
 
 - Hangar has a single admin account.
@@ -232,7 +258,8 @@ alerts:
   - Sign-in is rate-limited.
   - Session cookies are signed and HttpOnly.
   - Optional TOTP and passkeys.
-- Restart, shutdown, the terminal and similar actions require a sign-in from the last 10 minutes.
+- Restart, shutdown, the terminal and similar actions need a fresh confirmation (by default from the last 10 minutes).
+- Optional app lock, enforced by the server. Changing two-factor, passkeys or these rules always needs a confirmation.
 - Hangar itself runs as a normal user. Only a small helper without network access has the Docker socket, and it
   allows nothing but listing and start/stop/restart.
 - Agents speak HTTPS. Hangar remembers every device's certificate on first contact and never sends a token to a

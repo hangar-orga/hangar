@@ -12,6 +12,17 @@ const I18N = {
     mod_container_actions: "Container starten und stoppen", mod_wol: "Wake-on-LAN", mod_power_actions: "Neustart und Herunterfahren",
     mod_terminal: "Terminal", mod_sensors: "Temperaturen und Lüfter", mod_smart: "Festplatten (SMART)", mod_energy: "Stromverbrauch",
     mod_network: "Seite „Netzwerk“", mod_services: "Dienste",
+    arrange: "Anordnen", arrangeDone: "Fertig", arrangeReset: "Zurücksetzen", moveUp: "Nach vorne", moveDown: "Nach hinten",
+    ws_small: "Klein", ws_medium: "Mittel", ws_large: "Groß", wNone: "Ohne", wBlocks: "Inhalt und Reihenfolge", wMetrics: "Werte", wTitle: "Überschrift",
+    wb_hosts: "Hosts", wb_services: "Dienste-Liste", wb_problems: "Probleme", wb_counts: "Zähler", wm_cpu: "CPU", wm_mem: "RAM", wm_disk: "Platte", wm_temp: "Temperatur",
+    wAllGood: "Alles läuft", wHint: "Die Vorschau ist eine Annäherung. Auf kleinen und mittleren Widgets passt die Dienste-Liste nur, wenn Hosts aus sind. Das echte Widget übernimmt Änderungen beim nächsten Aktualisieren (iOS entscheidet wann, meist in einigen Minuten). Einmalig nötig: das Skript unter Sicherheit → iPhone-Widget neu kopieren. Sperrbildschirm-Widgets färbt iOS selbst.",
+    optional: "optional", lockedTitle: "Hangar ist gesperrt", usePassword: "Mit Passwort entsperren", needPasskeyHere: "Laut deiner Regel geht das nur mit Passkey (Face ID). Auf diesem Gerät oder unter dieser Adresse gibt es keinen.",
+    polTitle: "Wann nachfragen?", pa_app: "App öffnen", pa_terminal: "Terminal", pa_power: "Neustart, Ausschalten, Lüfter", pa_containers: "Container starten/stoppen",
+    pm_auto: "Automatisch", pm_off: "Nicht nachfragen", pm_passkey: "Nur Face ID / Passkey", pm_totp: "Code aus der Authenticator-App", pm_password: "Passwort (+ Code)", pm_strong: "Face ID oder Passwort",
+    lockAfter: "Sperren nach {n} Min. weg", everyTime: "Jedes Mal fragen", remember10: "10 Minuten merken",
+    polHint: "„Automatisch“ sperrt die App mit Face ID, sobald Zwei-Faktor und ein Passkey eingerichtet sind. Beim Ändern dieser Regeln wird immer Face ID oder Passwort mit Code verlangt, so kannst du dich nicht aussperren.",
+    polNoPasskey: "Face ID ist noch nicht wählbar: Dafür unter „Passkeys“ zuerst einen anlegen (geht nur über eine HTTPS-Adresse).",
+    textSize: "Schriftgröße", colors: "Farben", size_s: "Klein", size_m: "Normal", size_l: "Groß", size_xl: "Sehr groß",
     overview: "Übersicht", services: "Dienste", network: "Netzwerk", refresh: "Aktualisieren", pullRefresh: "Loslassen zum Aktualisieren",
     err_timeout: "antwortet nicht (Zeitüberschreitung)", err_unreachable: "ist nicht erreichbar", err_auth: "lehnt den Zugriff ab (Token falsch?)", err_tls_changed: "zeigt ein anderes HTTPS-Zertifikat als sonst",
     err_http: "meldet einen Fehler", err_other: "Abfrage fehlgeschlagen",
@@ -21,7 +32,7 @@ const I18N = {
     confirmStop: "Container „{name}“ auf {host} stoppen?", confirmRestart: "Container „{name}“ auf {host} neu starten?",
     actionDone: "{name}: {action} ausgeführt", actionFailed: "{name}: {err}", protectedCt: "Geschützt (Dashboard/Agent)",
     hostNet: "Host-Netz", noPorts: "–", ipLan: "LAN", ipTailscale: "Tailscale", ipDocker: "Docker",
-    netIntro: "Adressen der Maschinen und welche Ports die Container nach außen öffnen. Antippen öffnet den Port im Browser.",
+    netIntro: "Adressen der Maschinen und ihrer Dienste. Antippen öffnet die Weboberfläche. Neue Dienste erscheinen von selbst.", netOther: "Weitere Weboberflächen",
     netNoData: "Keine Daten (Agent offline).", internalOnly: "nur intern", servicesConfigured: "Dienste aus config.yml", homelabAll: "Alle Maschinen", chooseMachine: "Maschine wählen",
     totals: "Gesamt", hosts: "Hosts", grouped: "Gruppiert", flat: "Alle einzeln", settings: "Einstellungen", close: "Schließen",
     machines: "Maschinen", online: "online", offline: "offline", plusGuests: "+ {a}/{b} VMs/LXCs",
@@ -55,6 +66,10 @@ const I18N = {
     language: "Sprache", theme: "Darstellung", accent: "Akzentfarbe",
     th_auto: "Automatisch", th_light: "Hell", th_dark: "Dunkel", th_midnight: "Mitternacht", th_nord: "Nord", th_sand: "Sand", th_oled: "OLED-Schwarz",
     th_forest: "Wald", th_ember: "Glut", th_aurora: "Aurora", th_synth: "Synthwave", th_mint: "Minze", th_paper: "Papier",
+    th_ios: "iOS", "th_glass-day": "Glas hell", "th_glass-night": "Glas dunkel", th_photo: "Eigenes Foto",
+    photoPick: "Foto wählen", photoChange: "Anderes Foto", photoRemove: "Foto entfernen", photoFailed: "Das Bild konnte nicht übernommen werden.",
+    photoHint: "Tipp: Nimm dasselbe Bild wie auf deinem Startbildschirm. Es bleibt nur auf diesem Gerät, die Akzentfarbe wird daraus abgeleitet.",
+    appIcon: "App-Icon", appIconHint: "Für den iPhone-Startbildschirm: erst in Safari das Icon wählen, dann Hangar dort neu hinzufügen (Teilen → Zum Home-Bildschirm).",
     ac_blue: "Blau", ac_violet: "Violett", ac_teal: "Petrol", ac_pink: "Pink", ac_orange: "Orange",
     ps_estimated: "geschätzt", ps_rapl: "CPU-Paket (RAPL)", ps_plug: "Steckdose",
     r15m: "15 min", r1h: "1 h", r6h: "6 h", r24h: "24 h", r7d: "7 T", r30d: "30 T",
@@ -71,6 +86,17 @@ const I18N = {
     mod_container_actions: "Start and stop containers", mod_wol: "Wake-on-LAN", mod_power_actions: "Restart and shut down",
     mod_terminal: "Terminal", mod_sensors: "Temperatures and fans", mod_smart: "Disks (SMART)", mod_energy: "Power usage",
     mod_network: "Network page", mod_services: "Services",
+    arrange: "Arrange", arrangeDone: "Done", arrangeReset: "Reset", moveUp: "Move earlier", moveDown: "Move later",
+    ws_small: "Small", ws_medium: "Medium", ws_large: "Large", wNone: "None", wBlocks: "Content and order", wMetrics: "Values", wTitle: "Heading",
+    wb_hosts: "Hosts", wb_services: "Service list", wb_problems: "Problems", wb_counts: "Counters", wm_cpu: "CPU", wm_mem: "RAM", wm_disk: "Disk", wm_temp: "Temperature",
+    wAllGood: "All good", wHint: "The preview is an approximation. On small and medium widgets the service list only fits with hosts switched off. The real widget picks up changes at its next refresh (iOS decides when, usually within minutes). Needed once: copy the script again under Security → iPhone widget. iOS tints lock screen widgets itself.",
+    optional: "optional", lockedTitle: "Hangar is locked", usePassword: "Unlock with password", needPasskeyHere: "Your rule requires a passkey (Face ID). There is none on this device or under this address.",
+    polTitle: "When to ask?", pa_app: "Opening the app", pa_terminal: "Terminal", pa_power: "Reboot, shutdown, fans", pa_containers: "Starting/stopping containers",
+    pm_auto: "Automatic", pm_off: "Do not ask", pm_passkey: "Face ID / passkey only", pm_totp: "Authenticator code", pm_password: "Password (+ code)", pm_strong: "Face ID or password",
+    lockAfter: "Lock after {n} min away", everyTime: "Ask every time", remember10: "Remember for 10 minutes",
+    polHint: "“Automatic” locks the app with Face ID once two-factor and a passkey are set up. Changing these rules always asks for Face ID or password plus code, so you cannot lock yourself out.",
+    polNoPasskey: "Face ID cannot be chosen yet: add a passkey first (needs an HTTPS address).",
+    textSize: "Text size", colors: "Colours", size_s: "Small", size_m: "Normal", size_l: "Large", size_xl: "Very large",
     overview: "Overview", services: "Services", network: "Network", refresh: "Refresh", pullRefresh: "Release to refresh",
     err_timeout: "is not responding (timeout)", err_unreachable: "is unreachable", err_auth: "denies access (wrong token?)", err_tls_changed: "shows a different HTTPS certificate than before",
     err_http: "reports an error", err_other: "query failed",
@@ -80,7 +106,7 @@ const I18N = {
     confirmStop: "Stop container “{name}” on {host}?", confirmRestart: "Restart container “{name}” on {host}?",
     actionDone: "{name}: {action} done", actionFailed: "{name}: {err}", protectedCt: "Protected (dashboard/agent)",
     hostNet: "Host network", noPorts: "–", ipLan: "LAN", ipTailscale: "Tailscale", ipDocker: "Docker",
-    netIntro: "Machine addresses and which ports the containers expose. Tap to open the port in the browser.",
+    netIntro: "Addresses of your machines and their services. Tap to open the web interface. New services appear by themselves.", netOther: "More web interfaces",
     netNoData: "No data (agent offline).", internalOnly: "internal only", servicesConfigured: "Services from config.yml", homelabAll: "All machines", chooseMachine: "Choose machine",
     totals: "Totals", hosts: "Hosts", grouped: "Grouped", flat: "All separate", settings: "Settings", close: "Close",
     machines: "Machines", online: "online", offline: "offline", plusGuests: "+ {a}/{b} VMs/LXCs",
@@ -114,6 +140,10 @@ const I18N = {
     language: "Language", theme: "Appearance", accent: "Accent color",
     th_auto: "Automatic", th_light: "Light", th_dark: "Dark", th_midnight: "Midnight", th_nord: "Nord", th_sand: "Sand", th_oled: "OLED black",
     th_forest: "Forest", th_ember: "Ember", th_aurora: "Aurora", th_synth: "Synthwave", th_mint: "Mint", th_paper: "Paper",
+    th_ios: "iOS", "th_glass-day": "Glass light", "th_glass-night": "Glass dark", th_photo: "My photo",
+    photoPick: "Choose photo", photoChange: "Other photo", photoRemove: "Remove photo", photoFailed: "Could not use that picture.",
+    photoHint: "Tip: use the same picture as your home screen. It stays on this device only; the accent colour is derived from it.",
+    appIcon: "App icon", appIconHint: "For the iPhone home screen: pick the icon in Safari first, then add Hangar again from there (Share → Add to Home Screen).",
     ac_blue: "Blue", ac_violet: "Violet", ac_teal: "Teal", ac_pink: "Pink", ac_orange: "Orange",
     ps_estimated: "estimated", ps_rapl: "CPU package (RAPL)", ps_plug: "smart plug",
     r15m: "15 min", r1h: "1 h", r6h: "6 h", r24h: "24 h", r7d: "7 d", r30d: "30 d",
@@ -191,13 +221,77 @@ const THEMES = [ // Vorschau: Hintergrund, Karte
   ["oled", ["#000000", "#1a1a1d"]], ["forest", ["#0c1410", "#1f3027"]], ["ember", ["#140f0c", "#3a2a20"]],
   ["aurora", ["linear-gradient(135deg,#0b2b32,#1b1f4a)", "#2dd4bf"]], ["synth", ["linear-gradient(135deg,#2a0f3d,#0f0a1c)", "#ff4fa3"]],
   ["mint", ["#eaf4ef", "#fbfefc"]], ["paper", ["#fafaf8", "#ffffff"]],
+  ["ios", ["linear-gradient(135deg, #f2f2f7 50%, #000 50%)", "#8e8e93"]],
+  ["glass-day", ["linear-gradient(135deg,#9cc0ff,#ffc2dd 55%,#b5ecdc)", "rgba(255,255,255,.6)"]],
+  ["glass-night", ["linear-gradient(135deg,#27459c,#5b2a72 55%,#0f4f55)", "rgba(255,255,255,.18)"]],
+  ["photo", ["linear-gradient(160deg,#f6b26b,#8e6bd1 55%,#2b6c9e)", "rgba(255,255,255,.35)"]],
 ];
+const ICON_SHAPES = ["hangar", "line", "plane"], ICON_COLORS = ["night", "light", "black", "sunset", "ocean"];
+const iconFile = (name) => `/static/icons/choice/${name}.png`;
+const validIcon = (name) => ICON_SHAPES.some((s) => ICON_COLORS.some((c) => name === `${s}-${c}`));
+
+// Gewähltes App-Icon: Kopfzeile, Browser-Tab und das Symbol für "Zum Home-Bildschirm"
+function applyIcon() {
+  const name = store.get("appicon", ""), ok = validIcon(name);
+  $("logo").innerHTML = ok ? `<img src="${iconFile(name)}" alt="">` : icon("logo");
+  document.querySelector('link[rel="apple-touch-icon"]').href = ok ? iconFile(name) : "/static/icons/apple-touch-icon.png";
+  document.querySelector('link[rel="icon"]').href = ok ? iconFile(name) : "/static/icons/favicon-32.png";
+}
+
+// ---------------------------------------------------------------- Eigenes Foto als Hintergrund (bleibt auf dem Gerät)
+function hslHex(h, s, l) {
+  const f = (n) => { const k = (n + h / 30) % 12; return l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)); };
+  return "#" + [f(0), f(8), f(4)].map((v) => Math.round(v * 255).toString(16).padStart(2, "0")).join("");
+}
+// Helligkeit (hell/dunkel) und kräftigste häufige Farbe (Akzent) aus den Pixeln bestimmen
+function readColors(px) {
+  const bins = Array.from({ length: 24 }, () => 0);
+  let lum = 0, n = 0;
+  for (let i = 0; i < px.length; i += 4) {
+    const r = px[i] / 255, g = px[i + 1] / 255, b = px[i + 2] / 255;
+    lum += 0.2126 * r + 0.7152 * g + 0.0722 * b; n++;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+    if (d < 0.18 || max < 0.2) continue;
+    const h = (max === r ? ((g - b) / d + 6) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60;
+    bins[Math.floor(h / 15) % 24] += d;
+  }
+  const best = bins.indexOf(Math.max(...bins));
+  return { mode: lum / Math.max(n, 1) > 0.58 ? "light" : "dark", accent: bins[best] ? hslHex(best * 15 + 7, 0.72, 0.4)   /* dunkel genug für weiße Knopfschrift */ : "" };
+}
+async function usePhoto(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url; await img.decode();
+    const scale = Math.min(1, 1400 / Math.max(img.width, img.height));
+    const c = document.createElement("canvas");
+    c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    const small = document.createElement("canvas"); small.width = small.height = 48;
+    const sx = small.getContext("2d"); sx.drawImage(c, 0, 0, 48, 48);
+    const info = readColors(sx.getImageData(0, 0, 48, 48).data);
+    const data = c.toDataURL("image/jpeg", 0.78);
+    localStorage.setItem("photo", data);                 // wirft, wenn der Browser-Speicher voll ist
+    store.set("photoMode", info.mode); store.set("photoAccent", info.accent);
+    store.set("theme", "photo");
+  } finally { URL.revokeObjectURL(url); }
+}
 const ACCENTS = [["blue", "#257de0"], ["violet", "#6a4ce2"], ["teal", "#00897b"], ["pink", "#d63c80"], ["orange", "#e0611f"]];
 
 function applyTheme() {
   const th = store.get("theme", "auto"), root = document.documentElement;
   if (th === "auto") root.removeAttribute("data-theme"); else root.setAttribute("data-theme", th);
   root.setAttribute("data-accent", store.get("accent", "blue"));
+  const photo = th === "photo" ? store.get("photo", "") : "";
+  if (photo) {
+    root.setAttribute("data-photo", store.get("photoMode", "dark"));
+    root.style.setProperty("--photo", `url("${photo}")`);
+  } else {
+    root.removeAttribute("data-photo"); root.style.removeProperty("--photo");
+    if (th === "photo") root.setAttribute("data-theme", "glass-night");   // noch kein Bild gewählt
+  }
+  const tint = photo && store.get("photoAccent", "");
+  if (tint) root.style.setProperty("--accent", tint); else root.style.removeProperty("--accent");
   // Statusleiste/Browserleiste in Hintergrundfarbe
   requestAnimationFrame(() => $("theme-color").setAttribute("content", getComputedStyle(document.body).backgroundColor));
 }
@@ -207,27 +301,145 @@ function renderSettings() {
   const th = store.get("theme", "auto"), ac = store.get("accent", "blue");
   $("settings-title").textContent = t("settings");
   $("close-settings").innerHTML = icon("x"); $("close-settings").setAttribute("aria-label", t("close"));
-  $("settings-body").innerHTML = `
-    <h3>${t("language")}</h3>
+  const size = store.get("textsize", "m");
+  const openSecs = new Set(store.get("openSecs", "").split(",").filter(Boolean));
+  const sec = (key, title, ic, body) => `<details class="set-sec" data-set="${key}" ${openSecs.has(key) ? "open" : ""}>
+    <summary>${icon(ic)}<span>${title}</span><span class="chev" aria-hidden="true">›</span></summary><div class="set-sec-body">${body}</div></details>`;
+  $("settings-body").innerHTML = sec("lang", t("language"), "globe", `
     <div class="seg" role="group" aria-label="${t("language")}">
-      ${[["de", "Deutsch"], ["en", "English"]].map(([k, l]) => `<button type="button" data-lang="${k}" aria-pressed="${k === lang}">${l}</button>`).join("")}</div>
-    <h3>${t("theme")}</h3>
+      ${[["de", "Deutsch"], ["en", "English"]].map(([k, l]) => `<button type="button" data-lang="${k}" aria-pressed="${k === lang}">${l}</button>`).join("")}</div>`)
+    + sec("theme", t("theme"), "grid", `
+    <h3 class="size-h">${t("textSize")}</h3>
+    <div class="seg" role="group" aria-label="${t("textSize")}">${["s", "m", "l", "xl"].map((k) => `<button type="button" data-textsize="${k}" aria-pressed="${k === size}">${t("size_" + k)}</button>`).join("")}</div>
+    <h3>${t("colors")}</h3>
     <div class="themes">${THEMES.map(([k, [bg, card]]) => `<button type="button" class="theme-opt" data-theme-opt="${k}" aria-pressed="${k === th}">
       <span class="theme-prev" style="background:${k === "auto" ? "linear-gradient(135deg, #f3f4f6 50%, #0f1012 50%)" : bg}">
         <i style="background:${card}"></i><i style="background:${card}; border-top:3px solid var(--accent)"></i></span>
       <span>${t("th_" + k)}</span></button>`).join("")}</div>
+    ${th === "photo" ? `<div class="photo-row"><label class="btn small primary">${t(store.get("photo", "") ? "photoChange" : "photoPick")}
+        <input type="file" accept="image/*" id="photo-input" class="sr"></label>
+      ${store.get("photo", "") ? `<button type="button" class="btn small" data-photo-remove>${t("photoRemove")}</button>` : ""}
+      <p class="hint">${t("photoHint")}</p></div>` : ""}
     <h3>${t("accent")}</h3>
     <div class="accents">${ACCENTS.map(([k, c]) => `<button type="button" class="accent-opt" data-accent-opt="${k}" aria-pressed="${k === ac}"
-      style="background:${c}" aria-label="${t("ac_" + k)}" title="${t("ac_" + k)}"></button>`).join("")}</div>
-    <div id="modules-set"></div>
-    <div id="setup-set"></div>
-    <div id="alerts-set"></div>
-    <div id="security"></div>`;
+      style="background:${c}" aria-label="${t("ac_" + k)}" title="${t("ac_" + k)}"></button>`).join("")}</div>`)
+    + sec("icon", t("appIcon"), "phone", `
+    <div class="icon-choices">${ICON_SHAPES.flatMap((s) => ICON_COLORS.map((c) => `${s}-${c}`)).map((n) => `<button type="button" class="icon-opt"
+      data-icon-opt="${n}" aria-pressed="${n === store.get("appicon", "")}" aria-label="${n}"><img src="${iconFile(n)}" alt="" loading="lazy"></button>`).join("")}</div>
+    <p class="hint">${t("appIconHint")}</p>`)
+    + sec("modules", t("modTitle"), "gear", `<div id="modules-set"></div>`)
+    + sec("widget", "Widget", "phone", `<div id="widget-set"></div>`)
+    + sec("setup", t("wzSetupRow"), "wand", `<div id="setup-set"></div>`)
+    + sec("alerts", t("alerts"), "bell", `<div id="alerts-set"></div>`)
+    + sec("security", t("security"), "shield", `<div id="security"></div>`);
+  document.querySelectorAll(".set-sec").forEach((d) => d.addEventListener("toggle", () => {
+    store.set("openSecs", [...document.querySelectorAll(".set-sec[open]")].map((x) => x.dataset.set).join(","));
+  }));
   if (typeof renderSetupSettings === "function") renderSetupSettings();
   renderModules();
+  renderWidgetEditor();
   renderAlerts();
   renderSecurity();
 }
+
+// ---------------------------------------------------------------- Widget-Editor (mit Vorschau)
+const WIDGET_BLOCKS = ["hosts", "services", "problems", "counts"], WIDGET_METRICS = ["cpu", "mem", "disk", "temp"];
+let widgetCfg = null, widgetSize = "medium";
+async function renderWidgetEditor() {
+  const el = $("widget-set"); if (!el) return;
+  if (!widgetCfg) widgetCfg = await api("/api/widget-config").catch(() => null);
+  if (!widgetCfg) { el.innerHTML = ""; return; }
+  drawWidgetEditor();
+}
+function drawWidgetEditor() {
+  const el = $("widget-set"); if (!el || !widgetCfg) return;
+  const c = widgetCfg.config, names = (last?.hosts || []).map((h) => h.name);
+  const chosen = c.hosts.length ? c.hosts.filter((n) => names.includes(n)) : names;
+  const blocks = [...c.blocks, ...WIDGET_BLOCKS.filter((b) => !c.blocks.includes(b))];
+  const chip = (attr, key, on, label) => `<button type="button" class="chip" ${attr}="${esc(key)}" aria-pressed="${on}">${esc(label)}</button>`;
+  el.innerHTML = `
+    <div class="seg small" role="group">${["small", "medium", "large"].map((k) => `<button type="button" data-wsize="${k}" aria-pressed="${k === widgetSize}">${t("ws_" + k)}</button>`).join("")}</div>
+    <div class="wprev-wrap">${widgetPreview(c, chosen)}</div>
+    <h3>${t("theme")}</h3>
+    <div class="chips">${Object.keys(widgetCfg.themes).map((k) => { const p = widgetCfg.themes[k][1];
+      return `<button type="button" class="swatch" data-wtheme="${k}" aria-pressed="${k === c.theme}" title="${t("th_" + k)}" aria-label="${t("th_" + k)}"
+        style="background:linear-gradient(135deg, ${k === "auto" ? "#ffffff 50%, #111214 50%" : `${p.bg}, ${p.bg2}`})"></button>`; }).join("")}</div>
+    <h3>${t("accent")}</h3>
+    <div class="chips">${chip("data-waccent", "", !c.accent, t("wNone"))}${ACCENTS.map(([k, col]) => `<button type="button" class="swatch" data-waccent="${col}"
+      aria-pressed="${c.accent === col}" aria-label="${t("ac_" + k)}" style="background:${col}"></button>`).join("")}</div>
+    <h3>${t("wBlocks")}</h3>
+    <div class="wblocks">${blocks.map((b) => { const i = c.blocks.indexOf(b), on = i >= 0;
+      return `<div class="wblock"><label class="wz-toggle"><input type="checkbox" data-wblock="${b}" ${on ? "checked" : ""}><span class="sw" aria-hidden="true"></span><span><b>${t("wb_" + b)}</b></span></label>
+        <span class="move"><button type="button" data-wmove="-1" data-b="${b}" ${on && i > 0 ? "" : "disabled"} aria-label="${t("moveUp")}">↑</button>
+        <button type="button" data-wmove="1" data-b="${b}" ${on && i < c.blocks.length - 1 ? "" : "disabled"} aria-label="${t("moveDown")}">↓</button></span></div>`; }).join("")}</div>
+    <h3>${t("wMetrics")}</h3>
+    <div class="chips">${WIDGET_METRICS.map((m) => chip("data-wmetric", m, c.metrics.includes(m), t("wm_" + m))).join("")}</div>
+    ${names.length > 1 ? `<h3>${t("hosts")}</h3><div class="chips">${names.map((n) => chip("data-whost", n, chosen.includes(n), n)).join("")}</div>` : ""}
+    <h3>${t("wTitle")}</h3>
+    <input class="wtitle" id="wtitle" maxlength="24" value="${esc(c.title)}" placeholder="${esc(last?.title || "Hangar")}">
+    <p class="hint">${t("wHint")}</p>`;
+}
+function widgetPreview(c, chosen) {
+  const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+  const p = widgetCfg.themes[c.theme][dark ? 1 : 0];
+  const large = widgetSize === "large", small = widgetSize === "small";
+  const hosts = chosen.map((n) => (last?.hosts || []).find((h) => h.name === n)).filter(Boolean).slice(0, large ? 4 : 3);
+  const bar = (v, col) => `<i class="wp-bar" style="background:${p.track}"><i style="width:${Math.max(4, Math.min(v, 100))}%;background:var(${col})"></i></i>`;
+  const hostRows = hosts.map((h) => {
+    const s = h.stats || {};
+    const vals = [["cpu", "CPU", Math.round(s.cpu || 0), "--c-cpu"], ["mem", "RAM", Math.round(pct(s.mem_used, s.mem_total)), "--c-mem"],
+      ["disk", "Disk", Math.round(pct(s.disk_used, s.disk_total)), "--c-disk"]].filter((x) => c.metrics.includes(x[0]));
+    const head = [!large && c.metrics.includes("cpu") ? `${Math.round(s.cpu || 0)}%` : "", c.metrics.includes("temp") && s.temp != null ? `${Math.round(s.temp)}°` : ""].filter(Boolean).join(" · ");
+    return `<div class="wp-host"><div class="wp-line"><b><i class="wp-dot" style="background:var(${h.online ? "--good" : "--critical"})"></i>${esc(h.name)}</b><small style="color:${p.muted}">${head}</small></div>
+      ${!h.online ? "" : large ? `<div class="wp-cols">${vals.map((v) => `<span>${bar(v[2], v[3])}<small style="color:${p.muted}">${v[1]} ${v[2]}%</small></span>`).join("")}</div>`
+        : vals[0] ? bar(vals[0][2], vals[0][3]) : ""}</div>`;
+  }).join("");
+  const svc = (last?.services || []);
+  const parts = {
+    hosts: hostRows,
+    services: `<div class="wp-svc${large ? " two" : ""}">${svc.slice(0, large ? 8 : 6).map((s) => `<small><i class="wp-dot" style="background:var(${s.up ? "--good" : "--critical"})"></i>${esc(s.name)}</small>`).join("")}</div>`,
+    problems: `<small class="wp-ok">✓ ${t("wAllGood")}</small>`,
+    counts: `<small style="color:${p.muted}">${t("services")} ${svc.filter((s) => s.up).length}/${svc.length}</small>`,
+  };
+  let blocks = c.blocks.filter((b) => !(b === "services" && !large && c.blocks.includes("hosts")) && !(b === "counts" && small));
+  let body;
+  if (widgetSize === "medium") {
+    const main = blocks.filter((b) => b !== "counts");
+    body = `<div class="wp-two"><div>${main[0] ? parts[main[0]] : ""}</div><div>${main.slice(1).map((b) => parts[b]).join("")}</div></div>
+      <div class="wp-foot">${blocks.includes("counts") ? parts.counts : ""}</div>`;
+  } else body = blocks.map((b) => parts[b]).join("");
+  return `<div class="wprev ${widgetSize}" style="background:linear-gradient(135deg, ${p.bg}, ${p.bg2});color:${p.text}">
+    <div class="wp-line"><b style="${c.accent ? `color:${c.accent}` : ""}">${esc(c.title || last?.title || "Hangar")}</b></div>${body}</div>`;
+}
+async function saveWidget(change) {
+  Object.assign(widgetCfg.config, change);
+  drawWidgetEditor();
+  try { widgetCfg.config = (await api("/api/widget-config", widgetCfg.config)).config; }
+  catch (ex) { toast(ex.message, true); widgetCfg = null; renderWidgetEditor(); }
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest?.("#widget-set button"); if (!b || !widgetCfg) return;
+  const c = widgetCfg.config, ds = b.dataset;
+  const names = (last?.hosts || []).map((h) => h.name);
+  if (ds.wsize) { widgetSize = ds.wsize; drawWidgetEditor(); }
+  else if (ds.wtheme) saveWidget({ theme: ds.wtheme });
+  else if (ds.waccent !== undefined) saveWidget({ accent: ds.waccent });
+  else if (ds.wmetric) saveWidget({ metrics: WIDGET_METRICS.filter((m) => (m === ds.wmetric) !== c.metrics.includes(m)) });
+  else if (ds.whost) {
+    const now = c.hosts.length ? c.hosts : names;
+    const next = now.includes(ds.whost) ? now.filter((n) => n !== ds.whost) : [...now, ds.whost];
+    if (next.length) saveWidget({ hosts: next });          // mindestens ein Host bleibt
+  } else if (ds.wmove) {
+    const list = c.blocks.slice(), i = list.indexOf(ds.b), j = i + Number(ds.wmove);
+    if (i >= 0 && j >= 0 && j < list.length) { [list[i], list[j]] = [list[j], list[i]]; saveWidget({ blocks: list }); }
+  }
+});
+document.addEventListener("change", (e) => {
+  if (!widgetCfg) return;
+  const blk = e.target.dataset?.wblock;
+  if (blk) saveWidget({ blocks: e.target.checked ? [...widgetCfg.config.blocks, blk] : widgetCfg.config.blocks.filter((b) => b !== blk) });
+  else if (e.target.id === "wtitle") saveWidget({ title: e.target.value });
+});
 
 async function renderModules(list) {
   const el = $("modules-set"); if (!el) return;
@@ -237,6 +449,23 @@ async function renderModules(list) {
     <div class="wz-toggles">${list.map((m) => `<label class="wz-toggle"><input type="checkbox" data-module="${m.key}" ${m.on ? "checked" : ""}>
       <span class="sw" aria-hidden="true"></span><span><b>${t("mod_" + m.key)}</b></span></label>`).join("")}</div>`;
 }
+document.addEventListener("change", async (e) => {
+  if (e.target.id !== "photo-input" || !e.target.files?.[0]) return;
+  try { await usePhoto(e.target.files[0]); applyTheme(); renderSettings(); }
+  catch { toast(t("photoFailed"), true); }
+});
+document.addEventListener("click", (e) => {
+  const sz = e.target.closest?.("[data-textsize]");
+  if (sz) {
+    store.set("textsize", sz.dataset.textsize); document.documentElement.setAttribute("data-size", sz.dataset.textsize);
+    renderSettings(); if (last) render(last);        // Diagramme passend neu zeichnen
+  }
+  const pick = e.target.closest?.("[data-icon-opt]");
+  if (pick) { store.set("appicon", pick.dataset.iconOpt); applyIcon(); renderSettings(); }
+  if (e.target.closest?.("[data-photo-remove]")) {
+    localStorage.removeItem("photo"); store.set("theme", "auto"); applyTheme(); renderSettings();
+  }
+});
 document.addEventListener("change", async (e) => {
   const box = e.target.closest?.("[data-module]"); if (!box) return;
   try {
@@ -254,7 +483,7 @@ document.addEventListener("change", async (e) => {
 // Feste Texte im Gerüst (ändern sich nur beim Sprachwechsel)
 function renderChrome() {
   document.documentElement.lang = lang;
-  $("logo").innerHTML = icon("logo");
+  applyIcon();
   $("refresh-btn").innerHTML = icon("restart");
   $("refresh-btn").setAttribute("aria-label", t("refresh")); $("refresh-btn").title = t("refresh");
   $("open-settings").innerHTML = icon("gear");
@@ -265,6 +494,8 @@ function renderChrome() {
   $("jump-label").textContent = t("chooseMachine"); $("jump").setAttribute("aria-label", t("chooseMachine"));
   $("h-totals").innerHTML = `${icon("chart")}${t("totals")}`;
   $("h-hosts").innerHTML = `${icon("server")}${t("hosts")}`;
+  $("h-top").innerHTML = `${icon("trophy")}${t("topConsumers")}`;
+  applyLayout();
   $("host-view").setAttribute("aria-label", t("view"));
   $("jump").dataset.html = "";
 }
@@ -568,12 +799,87 @@ function renderHosts() {
   $("host-view").innerHTML = [["grouped", t("grouped")], ["flat", t("flat")]].map(([k, l]) =>
     `<button type="button" data-hostview="${k}" aria-pressed="${k === hostView}">${l}</button>`).join("");
   $("hosts").innerHTML = ms.map((m) => machineCard(m, grouped)).join("") || `<p class="muted">—</p>`;
+  applyLayout();
 }
+
+// ---------------------------------------------------------------- Startseite anordnen (pro Gerät gespeichert)
+// Reihenfolge nur über CSS "order": Die Elemente bleiben, wo sie sind, neues Zeichnen stört nicht.
+let arranging = false;
+const layout = (() => { try { return JSON.parse(localStorage.getItem("layout")) || {}; } catch { return {}; } })();
+const saveLayout = () => store.set("layout", JSON.stringify(layout));
+const LISTS = {
+  sections: { items: () => [...document.querySelectorAll("#overview > section[data-sec]")], key: (el) => el.dataset.sec },
+  tiles: { items: () => [...document.querySelectorAll("#totals .stat[data-k]")], key: (el) => el.dataset.k },
+  hosts: { items: () => [...document.querySelectorAll("#hosts > .card[data-href]")], key: (el) => el.dataset.href },
+};
+function ordered(name) {
+  const { items, key } = LISTS[name], saved = layout[name] || [];
+  const pos = (el, i) => { const p = saved.indexOf(key(el)); return p < 0 ? saved.length + i : p; };
+  return items().map((el, i) => [pos(el, i), el]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
+}
+function applyLayout() {
+  for (const name of Object.keys(LISTS)) {
+    const list = ordered(name);
+    list.forEach((el, i) => {
+      el.style.order = i;
+      el.querySelector(":scope > .move")?.remove();
+      el.querySelector(":scope > .section-head > .move")?.remove();
+      if (!arranging) return;
+      const up = name === "sections" ? "↑" : "←", down = name === "sections" ? "↓" : "→";
+      const box = document.createElement("span");
+      box.className = "move";
+      box.innerHTML = `<button type="button" data-move="-1" data-list="${name}" ${i ? "" : "disabled"} aria-label="${t("moveUp")}">${up}</button>
+        <button type="button" data-move="1" data-list="${name}" ${i < list.length - 1 ? "" : "disabled"} aria-label="${t("moveDown")}">${down}</button>`;
+      (name === "sections" ? el.querySelector(":scope > .section-head") : el).appendChild(box);
+    });
+  }
+  for (const sec of LISTS.sections.items()) {
+    const closed = !!layout.closed?.[sec.dataset.sec];
+    sec.classList.toggle("closed", closed);
+    sec.querySelector(".sec-toggle").setAttribute("aria-expanded", String(!closed));
+  }
+  document.body.classList.toggle("arranging", arranging);
+  const btn = $("arrange-btn");
+  if (btn) {
+    btn.innerHTML = arranging ? t("arrangeDone") : t("arrange");
+    btn.classList.toggle("primary", arranging);
+    $("arrange-reset").textContent = t("arrangeReset");
+    $("arrange-reset").hidden = !arranging;
+  }
+}
+function moveItem(btn) {
+  const name = btn.dataset.list, { key } = LISTS[name];
+  const item = name === "sections" ? btn.closest("section[data-sec]") : btn.closest(name === "tiles" ? ".stat" : ".card");
+  const list = ordered(name), i = list.indexOf(item), j = i + Number(btn.dataset.move);
+  if (i < 0 || j < 0 || j >= list.length) return;
+  [list[i], list[j]] = [list[j], list[i]];
+  // gemerkte Einträge, die gerade nicht sichtbar sind (z. B. andere Ansicht), behalten
+  layout[name] = [...list.map(key), ...(layout[name] || []).filter((k) => !list.some((el) => key(el) === k))];
+  saveLayout(); applyLayout();
+}
+// "capture": läuft vor allen anderen Klick-Handlern, damit beim Anordnen keine Karte geöffnet wird
+document.addEventListener("click", (e) => {
+  const el = e.target;
+  if (!el.closest?.("#overview")) return;
+  const stop = () => { e.preventDefault(); e.stopPropagation(); };
+  const mv = el.closest("[data-move]");
+  if (mv) { stop(); moveItem(mv); return; }
+  const tg = el.closest(".sec-toggle");
+  if (tg) {
+    stop();
+    const k = tg.closest("section").dataset.sec;
+    layout.closed = { ...layout.closed, [k]: !layout.closed?.[k] };
+    saveLayout(); applyLayout(); return;
+  }
+  if (el.closest("#arrange-btn")) { stop(); arranging = !arranging; applyLayout(); return; }
+  if (el.closest("#arrange-reset")) { stop(); delete layout.sections; delete layout.tiles; delete layout.hosts; delete layout.closed; saveLayout(); applyLayout(); return; }
+  if (arranging && el.closest("#hosts .card, #totals .stat")) stop();
+}, true);
 
 function statTile(metric, label, value, sub, warn, color) {
   const m = METRIC[metric] || { i: metric };
   const c = color || m.c;
-  return `<div class="stat" ${c ? `style="--c:${c}"` : ""}><span class="s-icon">${icon(m.i)}</span>
+  return `<div class="stat" data-k="${metric}" ${c ? `style="--c:${c}"` : ""}><span class="s-icon">${icon(m.i)}</span>
     <span class="label">${label}</span>
     <span class="value">${String(value).replace(/(\d)\/(\d)/g, '$1<span class="sl">/</span>$2')}${warn ? ` <span class="warn" title="${t("aboveThreshold")}">⚠</span>` : ""}</span>
     <span class="sub">${sub || "&nbsp;"}</span></div>`;
@@ -625,7 +931,7 @@ function renderTop() {
   const fmt = (c) => (topBy === "cpu" ? `${num(c.cpu, c.cpu < 10 ? 1 : 0)} %` : bytes(c.mem));
   const col = topBy === "cpu" ? "var(--c-cpu)" : "var(--c-mem)";
   $("top").innerHTML = `<div class="card">
-    <div class="chart-head"><h3 style="--c:var(--accent-ui)">${icon("trophy")}${t("topConsumers")}</h3><div class="seg small" role="group" aria-label="${t("sortBy")}">
+    <div class="chart-head"><span></span><div class="seg small" role="group" aria-label="${t("sortBy")}">
       ${[["cpu", "CPU"], ["mem", "RAM"]].map(([k, l]) => `<button type="button" data-topby="${k}" aria-pressed="${k === topBy}">${l}</button>`).join("")}</div></div>
     <p class="muted">${topBy === "cpu" ? t("topCpuNote") : t("topMemNote")}</p>
     <div class="top-list" style="--c:${col}">${all.map((c, i) => `<a class="top-row" href="${href(c.m)}">
@@ -756,7 +1062,8 @@ function chartHover(e) {
   const c = charts.get(box.id);
   if (!c?.ok) return false;
   const svg = box.querySelector("svg"), r = svg.getBoundingClientRect();
-  const px = e.clientX - r.left, { t: ts, series, fmt } = c.spec;
+  const zoom = parseFloat(getComputedStyle(svg).getPropertyValue("--ui-zoom")) || 1;   // Schriftgröße vergrößert per CSS-zoom
+  const px = (e.clientX - r.left) / zoom, { t: ts, series, fmt } = c.spec;
   let best = 0, bd = Infinity;
   ts.forEach((tt, i) => { const dd = Math.abs(c.x(tt) - px); if (dd < bd) { bd = dd; best = i; } });
   const cx = c.x(ts[best]), ch = svg.querySelector(".crosshair");
@@ -816,20 +1123,33 @@ function servicesBlock(m) {
 }
 
 // Wo ein Port erreichbar ist: bevorzugt Tailscale (geht auch unterwegs), sonst LAN
-function reachIp(stats) {
-  const ips = stats?.ips || [];
-  return (ips.find((i) => i.kind === "tailscale") || ips.find((i) => i.kind === "lan"))?.ip || null;
-}
-function portChips(c, ip) {
-  if (c.net_mode === "host") return `<span class="chip muted-chip">${t("hostNet")}</span>`;
+function portChips(c, ip, web = [], all = []) {
+  // läuft im Netz eines anderen Containers (z. B. hinter einem VPN): dessen Port gilt, wenn er eindeutig ist
+  if (c.net_mode?.startsWith("container:")) {
+    const ref = c.net_mode.slice(10), via = all.find((o) => ref.startsWith(o.id) || o.name === ref);
+    const ports = [...new Set((via?.ports || []).filter((p) => p.public && p.proto === "tcp").map((p) => p.public))];
+    const sharing = all.filter((o) => o.net_mode === c.net_mode && o.state === "running").length;
+    if (ip && ports.length === 1 && sharing === 1) return webLink(ip, ports[0], web);
+  }
+  if (c.net_mode === "host") {
+    return ip && c.web?.length ? c.web.map((p) => webLink(ip, p, web)).join("") : `<span class="chip muted-chip">${t("hostNet")}</span>`;
+  }
   const pub = (c.ports || []).filter((p) => p.public);
   if (!pub.length) return (c.ports || []).length ? `<span class="muted">${t("internalOnly")}</span>` : `<span class="muted">${t("noPorts")}</span>`;
   return pub.map((p) => {
     const label = `${p.public}${p.private !== p.public ? `→${p.private}` : ""}${p.proto === "udp" ? "/udp" : ""}`;
-    return ip && p.proto === "tcp"
-      ? `<a class="chip port" href="http://${ip}:${p.public}" target="_blank" rel="noopener">${label}</a>`
-      : `<span class="chip port">${label}</span>`;
+    return ip && p.proto === "tcp" ? webLink(ip, p.public, web) : `<span class="chip port">${label}</span>`;
   }).join("");
+}
+// Adresse, unter der man den Host von diesem Gerät aus erreicht: über Tailscale geöffnet → Tailscale-IP, sonst LAN
+function linkIp(stats) {
+  const ips = stats?.ips || [], viaTs = /^100\.|\.ts\.net$/.test(location.hostname);
+  const of = (k) => ips.find((i) => i.kind === k)?.ip;
+  return (viaTs ? of("tailscale") || of("lan") : of("lan") || of("tailscale")) || null;
+}
+function webLink(ip, port, web) {
+  const scheme = web.find((w) => w.port === port)?.scheme || "http";
+  return `<a class="chip port" href="${scheme}://${esc(ip)}:${Number(port)}" target="_blank" rel="noopener">${esc(ip)}:${Number(port)}</a>`;
 }
 const pendingActions = new Map(); // "host/container" -> Aktion, damit der Knopf über Aktualisierungen hinweg "läuft"
 function ctButtons(c, host) {
@@ -844,10 +1164,10 @@ function ctButtons(c, host) {
 }
 function containerTable(cts, host) {
   const sorted = [...cts].sort((a, b) => (a.state !== "running") - (b.state !== "running") || (b.cpu ?? -1) - (a.cpu ?? -1));
-  const acts = host?.actions?.includes("containers"), ip = reachIp(host?.stats);
+  const acts = host?.actions?.includes("containers"), ip = linkIp(host?.stats), web = host?.stats?.web || [];
   return `${sectionTitle("box", t("containers"))}<div class="card">
     <table class="ct-table"><thead><tr><th>${t("name")}</th><th>${t("image")}</th><th>${t("ports")}</th><th class="num">CPU</th><th class="num">RAM</th><th>${t("state")}</th>${acts ? `<th class="act"><span class="sr">${t("actions")}</span></th>` : ""}</tr></thead><tbody>
-    ${sorted.map((c) => `<tr><td class="ct-name" title="${esc(c.name)}"><span class="m-dot dot s-${ctKind(c)}"></span>${esc(c.name)}</td><td class="img">${esc(c.image)}</td><td class="ports">${portChips(c, ip)}</td>
+    ${sorted.map((c) => `<tr><td class="ct-name" title="${esc(c.name)}"><span class="m-dot dot s-${ctKind(c)}"></span>${esc(c.name)}</td><td class="img">${esc(c.image)}</td><td class="ports">${portChips(c, ip, web, sorted)}</td>
       <td class="num">${c.cpu == null ? "–" : `${num(c.cpu, c.cpu < 10 ? 1 : 0)} %`}</td>
       <td class="num">${c.mem == null ? "–" : bytes(c.mem)}</td><td>${containerState(c)}</td>${acts ? `<td class="act">${ctButtons(c, host)}</td>` : ""}</tr>`).join("")
       || `<tr><td colspan="7" class="muted">${t("noContainers")}</td></tr>`}
@@ -859,17 +1179,22 @@ function renderNetworkPage(d) {
   const kindLabel = { lan: t("ipLan"), tailscale: t("ipTailscale"), docker: t("ipDocker") };
   const hosts = M.list.filter((m) => m.host);
   const cards = hosts.map((m) => {
-    const s = m.host.stats, ip = reachIp(s);
+    const s = m.host.stats, ip = linkIp(s), web = s?.web || [];
     const ips = (s?.ips || []).filter((i) => i.kind !== "docker");
     const cts = (s?.containers || []).filter((c) => c.state === "running").sort((a, b) => a.name.localeCompare(b.name));
+    // Weboberflächen ohne passenden Container (z. B. direkt installierte Programme)
+    const used = new Set(cts.flatMap((c) => [...(c.web || []), ...(c.ports || []).map((p) => p.public)]));
+    const others = ip ? web.filter((w) => !used.has(w.port)) : [];
     return `<section class="card net-card"><div class="card-head"><div class="card-title">${typeChip(m)}<div>
         <h3><a href="${href(m)}">${esc(m.name)} ›</a></h3>${m.parent ? `<p class="muted">${esc(t("typeOn", { type: typeLabel(m), parent: m.parent.name }))}</p>` : ""}</div></div>
         ${m.host.online ? "" : status("critical", t("unreachable"), true)}</div>
       <div class="ip-list">${ips.map((i) => `<span class="ip ip-${i.kind}"><b>${kindLabel[i.kind]}</b><span class="selectable">${esc(i.ip)}</span></span>`).join("") || `<span class="muted">${t("netNoData")}</span>`}</div>
       ${cts.length ? `<table class="net-table"><thead><tr><th>${t("containers")}</th><th>${t("ports")}</th><th>${t("network")}</th></tr></thead><tbody>
-        ${cts.map((c) => `<tr><td>${esc(c.name)}</td><td class="ports">${portChips(c, ip)}</td>
+        ${cts.map((c) => `<tr><td>${esc(c.name)}</td><td class="ports">${portChips(c, ip, web, cts)}</td>
           <td class="muted">${c.net_mode === "host" ? t("hostNet") : (c.networks || []).map((n) => `${esc(n.name)}${n.ip ? ` <span class="selectable">${esc(n.ip)}</span>` : ""}`).join("<br>")}</td></tr>`).join("")}
-      </tbody></table>` : ""}</section>`;
+      </tbody></table>` : ""}
+      ${others.length ? `<h4 class="net-sub">${t("netOther")}</h4><table class="net-table"><tbody>
+        ${others.map((w) => `<tr><td>${esc(w.title || `Port ${w.port}`)}</td><td class="ports">${webLink(ip, w.port, web)}</td></tr>`).join("")}</tbody></table>` : ""}</section>`;
   }).join("");
   const svc = d.services.length ? `${sectionTitle("globe", t("servicesConfigured"))}<div class="card"><table class="net-table"><tbody>
     ${d.services.map((sv) => { let u; try { u = new URL(sv.url); } catch { u = null; }
@@ -1067,7 +1392,7 @@ document.addEventListener("click", async (e) => {
   const label = { start: t("ctStart"), stop: t("ctStop"), restart: t("ctRestart") }[act];
   pendingActions.set(key, act); if (last) render(last);
   try {
-    await api(`/api/hosts/${encodeURIComponent(host)}/containers/${encodeURIComponent(name)}/${act}`, {});
+    await elevated(() => api(`/api/hosts/${encodeURIComponent(host)}/containers/${encodeURIComponent(name)}/${act}`, {}));
     toast(t("actionDone", { name, action: label }));
   } catch (ex) {
     toast(t("actionFailed", { name, err: ex.message }), true);
@@ -1100,7 +1425,7 @@ document.addEventListener("click", (e) => {
       renderSettings(); if (last) render(last);
     }
     if (ds.themeOpt) { store.set("theme", ds.themeOpt); applyTheme(); renderSettings(); }
-    if (ds.accentOpt) { store.set("accent", ds.accentOpt); applyTheme(); renderSettings(); }
+    if (ds.accentOpt) { store.set("accent", ds.accentOpt); store.set("photoAccent", ""); applyTheme(); renderSettings(); }
     b.parentElement?.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === b));
     return;
   }
@@ -1204,6 +1529,7 @@ document.addEventListener("pointerdown", onPointer);
 async function tick() {
   try {
     const r = await fetch("/api/overview", { credentials: "same-origin" });
+    if (r.status === 423) { showLock(); return; }
     if (r.status === 401) { // nicht (mehr) angemeldet
       const d = await r.json().catch(() => ({}));
       await loadAuthState().catch(() => {});
@@ -1285,7 +1611,10 @@ async function api(path, body, method) {
     headers: { "X-Lang": lang, ...(body === undefined ? {} : { "Content-Type": "application/json" }) }, body: body === undefined ? undefined : JSON.stringify(body) });
   let data = {};
   try { data = await r.json(); } catch { /* leer */ }
-  if (!r.ok) { const e = new Error((typeof data.detail === "object" ? data.detail?.message : data.detail) || `HTTP ${r.status}`); e.status = r.status; e.data = data; throw e; }
+  if (!r.ok) {
+    if (r.status === 423) showLock();
+    const e = new Error((typeof data.detail === "object" ? data.detail?.message : data.detail) || `HTTP ${r.status}`); e.status = r.status; e.data = data; throw e;
+  }
   return data;
 }
 async function loadAuthState() { authState = await api("/api/auth/state"); return authState; }
@@ -1306,22 +1635,22 @@ function credToJSON(c) {
   return out;
 }
 async function passkeyRegister(name) {
-  const { flow, options: o } = await api("/api/auth/passkey/register/begin", {});
+  const { flow, options: o } = await elevated(() => api("/api/auth/passkey/register/begin", {}));
   o.challenge = b64u.dec(o.challenge); o.user.id = b64u.dec(o.user.id);
   (o.excludeCredentials || []).forEach((c) => { c.id = b64u.dec(c.id); });
   const cred = await navigator.credentials.create({ publicKey: o });
   await api("/api/auth/passkey/register/finish", { flow, credential: credToJSON(cred), name });
 }
-async function passkeyLogin() {
+async function passkeyLogin(purpose = "login") {
   const { flow, options: o } = await api("/api/auth/passkey/login/begin", {});
   o.challenge = b64u.dec(o.challenge);
   (o.allowCredentials || []).forEach((c) => { c.id = b64u.dec(c.id); });
   const cred = await navigator.credentials.get({ publicKey: o });
-  await api("/api/auth/passkey/login/finish", { flow, credential: credToJSON(cred) });
+  await api("/api/auth/passkey/login/finish", { flow, credential: credToJSON(cred), purpose });
 }
 
 // Login- / Einrichtungs-Bildschirm
-let authMode = null, needTotp = false;
+let authMode = null;
 function showAuth(setup) {
   if (setup && typeof openWizard === "function") { openWizard({ first: true }); return; }
   stop();
@@ -1337,7 +1666,7 @@ function showAuth(setup) {
     <label>${t("username")}<input name="username" autocomplete="username" required autocapitalize="none" spellcheck="false"></label>
     <label>${t("password")}<input name="password" type="password" autocomplete="${setup ? "new-password" : "current-password"}" required ${setup ? 'minlength="10"' : ""}></label>
     ${setup ? `<label>${t("passwordRepeat")}<input name="password2" type="password" autocomplete="new-password" required minlength="10"></label><p class="muted">${t("pwRule")}</p>` : ""}
-    <label id="totp-row" ${needTotp ? "" : "hidden"}>${t("totpCode")}<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]*" maxlength="7"></label>
+    ${setup ? "" : `<label><span>${t("totpCode")} <small class="muted">(${t("optional")})</small></span><input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]*" maxlength="7"></label>`}
     <p class="auth-error" id="auth-error" role="alert"></p>
     <button class="btn ${pk ? "" : "primary"} wide" type="submit">${setup ? t("createAccount") : t("signIn")}</button>
     <div class="seg small auth-lang">${[["de", "Deutsch"], ["en", "English"]].map(([k, l]) => `<button type="button" data-lang="${k}" aria-pressed="${k === lang}">${l}</button>`).join("")}</div>
@@ -1359,14 +1688,14 @@ function showAuth(setup) {
         return afterLogin();
       }
       const res = await api("/api/auth/login", { username: f.elements.username.value, password: f.elements.password.value, code: f.elements.code.value });
-      if (res.need_totp) { needTotp = true; $("totp-row").hidden = false; err.textContent = t("totpPrompt"); f.elements.code.focus(); return; }
+      if (res.need_totp) { err.textContent = t("totpPrompt"); f.elements.code.focus(); return; }
       afterLogin();
     } catch (ex) { err.textContent = ex.message; } finally { btn.disabled = false; btn.textContent = label; }
   });
 }
 async function afterLogin() {
   termInfo = null;
-  needTotp = false;
+  lockShown = false;
   $("auth").hidden = true; $("auth").innerHTML = "";
   document.body.classList.remove("locked");
   await loadAuthState().catch(() => {});
@@ -1389,6 +1718,38 @@ async function renderAlerts() {
       ${a.log.length ? `<ul class="alert-log">${a.log.map((x) => `<li class="${x.kind}"><span class="a-dot" style="background:var(${x.kind === "problem" ? "--critical" : "--good"})"></span>
         <span>${esc(x.msg)}</span><time>${tm(x.t)}</time></li>`).join("")}</ul>` : `<p class="muted small">${t("alertsNone")}</p>`}`
     : `<p class="muted small">${t("alertsOff")}</p><pre class="snippet">alerts:\n  ntfy: https://ntfy.sh/${t("alertsTopic")}\n  lang: ${lang}</pre>`}`;
+}
+
+function policyForm(s) {
+  const p = s.policy;
+  const usable = (m) => !(m === "passkey" && !s.passkeys.length) && !(m === "totp" && !s.totp);
+  const select = (name, values, current, label) => `<select name="${name}">${values.map((v) =>
+    `<option value="${v}" ${v === current ? "selected" : ""} ${usable(v) || v === current ? "" : "disabled"}>${label(v)}</option>`).join("")}</select>`;
+  const mode = (m) => t("pm_" + m);
+  const row = (area, values) => `<div class="pol-row"><b>${t("pa_" + area)}</b>${select(area, values, p[area], mode)}
+    ${area === "app" ? select("lock_after", [1, 5, 15, 60], p.lock_after, (n) => t("lockAfter", { n }))
+      : select("every_" + area, ["", "1"], p.every.includes(area) ? "1" : "", (v) => t(v ? "everyTime" : "remember10"))}</div>`;
+  return `<form id="pol-form" class="pol">
+    ${row("app", ["auto", "off", "passkey", "totp", "password", "strong"])}
+    ${row("terminal", ["strong", "passkey", "totp", "password"])}
+    ${row("power", ["strong", "passkey", "totp", "password"])}
+    ${row("containers", ["off", "strong", "passkey", "totp", "password"])}
+    <p class="hint">${t("polHint")}</p>
+    ${s.passkeys.length ? "" : `<p class="hint">${t("polNoPasskey")}</p>`}
+    <span class="msg" id="pol-msg"></span></form>`;
+}
+async function savePolicy() {
+  const f = $("pol-form").elements;
+  const body = { app: f.app.value, terminal: f.terminal.value, power: f.power.value, containers: f.containers.value,
+    lock_after: Number(f.lock_after.value), every: ["terminal", "power", "containers"].filter((a) => f["every_" + a].value) };
+  try {
+    await elevated(() => api("/api/auth/policy", body));
+    await loadAuthState();
+    const m = $("pol-msg"); if (m) { m.textContent = t("saved"); m.classList.remove("bad"); }
+  } catch (ex) {
+    await renderSecurity(); $("policy-block").open = true;      // alten Stand wieder anzeigen
+    if (!ex.cancelled) toast(ex.message, true);
+  }
 }
 
 async function renderSecurity() {
@@ -1423,6 +1784,8 @@ async function renderSecurity() {
         <button class="btn small primary">${t("passkeyAdd")}</button><span class="msg" id="pk-msg"></span></form>` : `<p class="hint">${t("passkeyHttps")}</p>`}
     </details>
 
+    <details class="set-block" id="policy-block"><summary>${icon("shield")}${t("polTitle")}</summary>${policyForm(s)}</details>
+
     <details class="set-block"><summary>${icon("phone")}${t("widgetToken")}</summary>
       <p class="muted">${t("widgetScriptText")}</p>
       <div class="set-form"><button type="button" class="btn small primary" data-act="ws-copy" disabled>${t("widgetScriptCopy")}</button>
@@ -1452,9 +1815,11 @@ async function renderSecurity() {
   });
   $("tfa-off")?.addEventListener("submit", async (e) => {
     e.preventDefault();
-    try { await api("/api/auth/totp/disable", { password: e.target.elements.password.value }); renderSecurity(); }
+    const password = e.target.elements.password.value;
+    try { await elevated(() => api("/api/auth/totp/disable", { password })); renderSecurity(); }
     catch (ex) { msg("tfa-msg", ex.message, true); }
   });
+  $("pol-form")?.addEventListener("change", savePolicy);
   $("pk-form")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     try { await passkeyRegister(e.target.elements.name.value || "Passkey"); renderSecurity(); }
@@ -1473,7 +1838,7 @@ document.addEventListener("click", async (e) => {
       b.classList.add("busy"); b.disabled = true;
       try { await api("/api/alerts/test", {}); toast(t("alertsSent")); } finally { b.classList.remove("busy"); b.disabled = false; }
     }
-    if (act === "pk-del") { await api(`/api/auth/passkey/${encodeURIComponent(b.dataset.id)}`, undefined, "DELETE"); renderSecurity(); }
+    if (act === "pk-del") { await elevated(() => api(`/api/auth/passkey/${encodeURIComponent(b.dataset.id)}`, undefined, "DELETE")); renderSecurity(); }
     if (act === "wt-show") { const i = $("wt"); i.type = i.type === "password" ? "text" : "password"; }
     if (act === "ws-show") {
       const ta = $("ws-text"); ta.hidden = false; $("ws-hint").hidden = false;
@@ -1493,7 +1858,7 @@ document.addEventListener("click", async (e) => {
     }
     if (act === "wt-new") { const r = await api("/api/auth/widget-token", {}); $("wt").value = r.widget_token; $("wt").type = "text"; }
     if (act === "tfa-begin") {
-      const r = await api("/api/auth/totp/begin", {});
+      const r = await elevated(() => api("/api/auth/totp/begin", {}));
       $("tfa-body").innerHTML = `<p class="muted">${t("tfaScan")}</p>
         ${r.qr_svg ? `<div class="qr">${r.qr_svg}</div>` : ""}
         <p class="muted">${t("tfaManual")} <code class="secret">${esc(r.secret.replace(/(.{4})/g, "$1 ").trim())}</code></p>
@@ -1501,7 +1866,8 @@ document.addEventListener("click", async (e) => {
           <button class="btn small primary">${t("tfaConfirm")}</button><span class="msg" id="tfa-msg"></span></form>`;
       $("tfa-on").addEventListener("submit", async (ev) => {
         ev.preventDefault();
-        try { await api(`/api/auth/totp/enable?flow=${encodeURIComponent(r.flow)}`, { code: ev.target.elements.code.value }); renderSecurity(); }
+        const code = ev.target.elements.code.value;
+        try { await elevated(() => api(`/api/auth/totp/enable?flow=${encodeURIComponent(r.flow)}`, { code })); renderSecurity(); }
         catch (ex) { const m = $("tfa-msg"); m.textContent = ex.message; m.classList.add("bad"); }
       });
     }
@@ -1525,7 +1891,7 @@ Object.assign(I18N.de, {
   confirmSelf: " Achtung: Darauf läuft das Dashboard selbst – es ist dann kurz bzw. bis zum Einschalten weg.",
   confirmVmShutdown: "{name} herunterfahren?", confirmVmReboot: "{name} neu starten?",
   powerDone: "{name}: {action} ausgelöst.", reauthTitle: "Bitte bestätigen",
-  reauthText: "Für Neustart, Herunterfahren und Terminal bitte kurz erneut anmelden. Gilt dann 10 Minuten.",
+  reauthText: "Bitte kurz bestätigen, dass du es bist.",
   confirmBtn: "Bestätigen", cancel: "Abbrechen", confirmedFor: "Bestätigt für {min} min",
 });
 Object.assign(I18N.en, {
@@ -1544,7 +1910,7 @@ Object.assign(I18N.en, {
   confirmSelf: " Note: the dashboard itself runs on it – it will be gone briefly / until powered on.",
   confirmVmShutdown: "Shut down {name}?", confirmVmReboot: "Restart {name}?",
   powerDone: "{name}: {action} triggered.", reauthTitle: "Please confirm",
-  reauthText: "Please sign in again for restart, shutdown and terminal. Valid for 10 minutes.",
+  reauthText: "Please confirm that it is you.",
   confirmBtn: "Confirm", cancel: "Cancel", confirmedFor: "Confirmed for {min} min",
 });
 
@@ -1553,48 +1919,75 @@ const localHostName = () => last?.hosts?.find((h) => h.local)?.name;
 function vmIdOf(m) { return m.guest && m.parent?.node ? `vm:${m.parent.node.name}:${m.guest.vmid}` : null; }
 const isLocalHost = (m) => m.host && (m.host.local || m.host.stats?.ips?.some((i) => i.ip === location.hostname));
 
-// Erneute Anmeldung (Passkey oder Passwort + ggf. Code), danach die Aktion wiederholen
-function reauth() {
+// Bestätigen: Passkey, nur Code oder Passwort (+Code), je nach Regel. purpose: "confirm" (Aktion) oder "unlock" (App)
+function confirmForm(box, mode, purpose, done) {
+  const pk = mode !== "totp" && mode !== "password" && passkeyPossible() && authState?.has_passkeys;
+  // "nur Passkey": Passwort nur als Notweg beim Entsperren
+  const form = mode === "totp" ? "code" : mode === "passkey" && purpose === "confirm" ? "" : "password";
+  const folded = pk && mode === "passkey";
+  box.innerHTML = `${pk ? `<button type="button" class="btn primary wide" data-pk>${icon("key")}${t("withPasskey")}</button>` : ""}
+    ${!pk && mode === "passkey" && purpose === "confirm" ? `<p class="auth-error">${t("needPasskeyHere")}</p>` : ""}
+    ${form ? `${folded ? `<button type="button" class="btn wide" data-more>${t("usePassword")}</button>` : pk ? `<div class="or"><span>${t("or")}</span></div>` : ""}
+      <div class="confirm-fields" ${folded ? "hidden" : ""}>
+        ${form === "password" ? `<input type="text" name="username" autocomplete="username" value="${esc(authState?.user || "")}" hidden>
+          <label>${t("password")}<input name="password" type="password" autocomplete="current-password"></label>` : ""}
+        ${form === "code" || authState?.totp ? `<label>${t("totpCode")}<input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7"></label>` : ""}
+        <button class="btn ${pk ? "" : "primary"} wide">${t("confirmBtn")}</button></div>` : ""}
+    <p class="auth-error" data-err role="alert"></p>`;
+  const err = box.querySelector("[data-err]"), formEl = box.closest("form");
+  box.querySelector("[data-pk]")?.addEventListener("click", async () => {
+    err.textContent = "";
+    try { await passkeyLogin(purpose); done(); } catch (e) { if (e.name !== "NotAllowedError") err.textContent = e.message; }
+  });
+  box.querySelector("[data-more]")?.addEventListener("click", (e) => { e.target.hidden = true; box.querySelector(".confirm-fields").hidden = false; });
+  formEl.onsubmit = async (e) => {
+    e.preventDefault(); err.textContent = "";
+    const f = formEl.elements;
+    try {
+      const r = await api("/api/auth/confirm", { password: f.password?.value || "", code: f.code?.value || "", purpose });
+      if (r.need_totp) { err.textContent = t("totpPrompt"); f.code?.focus(); return; }
+      done();
+    } catch (ex) { err.textContent = ex.message; }
+  };
+}
+
+let lockShown = false;
+async function showLock() {
+  if (lockShown) return;
+  lockShown = true; stop();
+  document.body.classList.add("locked");
+  document.querySelectorAll("dialog[open]").forEach((d) => d.close());
+  const box = $("auth"); box.hidden = false;
+  box.innerHTML = `<form class="auth-card" id="lock-form"><span class="logo big">${icon("logo")}</span><h1>${t("lockedTitle")}</h1>
+    <div id="lock-body" class="confirm-box"></div><button type="button" class="btn small" id="lock-out">${t("signOut")}</button></form>`;
+  $("lock-out").onclick = async () => { await api("/api/auth/logout", {}); lockShown = false; last = null; await loadAuthState(); showAuth(false); };
+  const s = await loadAuthState().catch(() => null);
+  if (s && !s.logged_in) { lockShown = false; return showAuth(s.setup_needed); }
+  confirmForm($("lock-body"), s?.app_lock || "strong", "unlock", afterLogin);
+}
+
+function reauth(mode = "strong") {
   return new Promise((resolve) => {
-    let dlg = $("reauth");
-    if (!dlg) { dlg = document.createElement("dialog"); dlg.id = "reauth"; dlg.className = "sheet"; document.body.appendChild(dlg); }
-    const pk = passkeyPossible() && authState?.has_passkeys;
+    // jedes Mal ein neues Fenster: das verspätete "close" eines früheren würde sonst das neue gleich schließen
+    $("reauth")?.remove();
+    const dlg = document.createElement("dialog"); dlg.id = "reauth"; dlg.className = "sheet"; document.body.appendChild(dlg);
     dlg.innerHTML = `<div class="sheet-head"><h2>${icon("shield")}${t("reauthTitle")}</h2>
         <button type="button" class="icon-btn" data-close aria-label="${t("close")}">${icon("x")}</button></div>
-      <form class="sheet-body auth-card flat" id="reauth-form">
-        <p class="muted">${t("reauthText")}</p>
-        ${pk ? `<button type="button" class="btn primary wide" id="reauth-pk">${icon("key")}${t("withPasskey")}</button><div class="or"><span>${t("or")}</span></div>` : ""}
-        <input type="text" name="username" autocomplete="username" value="${esc(authState?.user || "")}" hidden>
-        <label>${t("password")}<input name="password" type="password" autocomplete="current-password" required></label>
-        <label ${authState?.totp ? "" : "hidden"}>${t("totpCode")}<input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7"></label>
-        <p class="auth-error" id="reauth-err" role="alert"></p>
-        <button class="btn ${pk ? "" : "primary"} wide">${t("confirmBtn")}</button>
-      </form>`;
+      <form class="sheet-body auth-card flat" id="reauth-form"><p class="muted">${t("reauthText")}</p><div class="confirm-box" data-box></div></form>`;
     let done = false;
     const finish = (ok) => { if (done) return; done = true; dlg.close(); resolve(ok); };
     dlg.querySelector("[data-close]").onclick = () => finish(false);
     dlg.onclose = () => finish(false);
-    const err = $("reauth-err"), f = $("reauth-form");
-    $("reauth-pk")?.addEventListener("click", async () => {
-      try { await passkeyLogin(); finish(true); } catch (e) { if (e.name !== "NotAllowedError") err.textContent = e.message; }
-    });
-    f.addEventListener("submit", async (e) => {
-      e.preventDefault(); err.textContent = "";
-      try {
-        const r = await api("/api/auth/login", { username: authState?.user || "", password: f.elements.password.value, code: f.elements.code.value });
-        if (r.need_totp) { f.elements.code.closest("label").hidden = false; f.elements.code.focus(); err.textContent = t("totpPrompt"); return; }
-        finish(true);
-      } catch (ex) { err.textContent = ex.message; }
-    });
+    confirmForm(dlg.querySelector("[data-box]"), mode, "confirm", () => finish(true));
     dlg.showModal();
-    setTimeout(() => (pk ? $("reauth-pk") : f.elements.password).focus(), 50);
+    setTimeout(() => dlg.querySelector("[data-pk], input:not([hidden])")?.focus(), 50);
   });
 }
 async function elevated(fn) {
   try { return await fn(); } catch (e) {
     if (e.status === 403 && e.data?.detail?.elevate) {
       if (!authState?.user) await loadAuthState().catch(() => {});
-      if (await reauth()) return fn();
+      if (await reauth(e.data.detail.mode)) return fn();
       const c = new Error(t("cancel")); c.cancelled = true; throw c;
     }
     throw e;
@@ -1893,12 +2286,19 @@ function start() {
   if (!termInfo) loadTermInfo().then(() => { if (last && currentRoute()?.kind === "m") render(last); });
 }
 function stop() { clearInterval(timer); timer = null; }
-document.addEventListener("visibilitychange", () => (document.hidden ? stop() : start()));
+let hiddenAt = 0;
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { hiddenAt = Date.now(); stop(); return; }
+  const away = hiddenAt && Date.now() - hiddenAt;
+  // länger weg als erlaubt: sofort sperren, damit nicht erst alte Werte zu sehen sind
+  if (authState?.app_lock && authState.app_lock !== "off" && away > authState.policy.lock_after * 60000) showLock();
+  else if (!lockShown) start();
+});
 applyTheme();
 renderChrome();
 $("updated").textContent = t("loading");
 loadAuthState()
-  .then((s) => (s.logged_in ? start() : showAuth(s.setup_needed)))
+  .then((s) => (!s.logged_in ? showAuth(s.setup_needed) : s.locked ? showLock() : start()))
   .catch(() => start());
 
 if ("serviceWorker" in navigator && window.isSecureContext) navigator.serviceWorker.register("/sw.js");

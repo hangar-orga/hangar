@@ -1,7 +1,7 @@
 // Service Worker: hält die Oberfläche offline verfügbar (App startet auch ohne Verbindung),
 // Daten unter /api/ kommen immer frisch aus dem Netz. Läuft nur über HTTPS (z. B. tailscale serve).
-const CACHE = "hangar-v27";
-const SHELL = ["/", "/static/style.css?v=0.2.2", "/static/app.js?v=0.2.2", "/static/sensors.js?v=0.2.2", "/static/setup.js?v=0.2.2", "/static/manifest.webmanifest",
+const CACHE = "hangar-v34";
+const SHELL = ["/", "/static/style.css?v=0.2.9", "/static/app.js?v=0.2.9", "/static/sensors.js?v=0.2.9", "/static/setup.js?v=0.2.9", "/static/manifest.webmanifest",
   "/static/icons/apple-touch-icon.png", "/static/icons/icon-192.png"];
 
 self.addEventListener("install", (e) => {

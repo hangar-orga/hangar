@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.2.9-alpha – app lock and "when to ask"
+
+- App lock: with two-factor and a passkey set up, opening the app asks for Face ID (configurable, enforced by the server)
+- Settings → Security → "When to ask?": method per area (app, terminal, power, containers), every time or remembered
+- Sign-in shows the authenticator code field right away (optional)
+- Security: adding/removing passkeys and changing two-factor now need a fresh confirmation
+- Fixed: a second confirmation dialog could close itself immediately
+
+## 0.2.8-alpha – web addresses for every service
+
+- Network tab shows a tappable `IP:port` for each web interface, including containers in host network mode and
+  programs installed without Docker. Found automatically, no configuration (`hangar.port` label as override)
+
+## 0.2.6-alpha – text size, no accidental zoom
+
+- Double-tap, pinch and input-focus zoom are switched off; Settings → Appearance has four text sizes instead
+- The settings sheet keeps its title and close button while scrolling
+
+## 0.2.5-alpha – widget editor
+
+- Settings → Widget: theme, accent colour, content blocks and their order, shown values, hosts and heading of the
+  Scriptable widget, with a live preview. Copy the widget script once again; later changes apply by themselves
+
+## 0.2.4-alpha – tidier
+
+- Settings are grouped into collapsible sections
+- Overview sections can be collapsed; "Arrange" lets you reorder sections, total tiles and host cards (saved per device)
+
+## 0.2.3-alpha – looks
+
+- New themes: iOS system look (follows light/dark), glass light, glass dark, and your own photo with glass surfaces
+  and an accent colour taken from the picture (the photo never leaves the device)
+- App icon: 3 shapes in 5 colours, selectable in the settings
+- The dashboard is blurred behind the settings sheet
+
 ## 0.2.2-alpha – features on/off, more Linux systems
 
 - Settings → Features: switch off container actions, Wake-on-LAN, restart/shut down, terminal, temperatures/fans,

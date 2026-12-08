@@ -655,14 +655,15 @@ document.addEventListener("click", async (e) => {
     if (act === "back") { WZ.step = Math.max(0, WZ.step - 1); renderWizard(); return; }
     if (act === "finish") { await api("/api/setup/complete", { completed: true }); toast(t("wzFinished")); WZ.first = false; closeWizard(); return; }
     if (act === "tfa") {
-      const r = await api("/api/auth/totp/begin", {});
+      const r = await elevated(() => api("/api/auth/totp/begin", {}));
       $("wz-tfa").innerHTML = `${r.qr_svg ? `<div class="qr">${r.qr_svg}</div>` : ""}
         <p class="muted">${t("tfaManual")} <code class="secret">${esc(r.secret.replace(/(.{4})/g, "$1 ").trim())}</code></p>
         <form id="wz-tfa-on" class="set-form"><input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="123456" required>
           <button class="btn small primary">${t("tfaConfirm")}</button><span class="msg" id="wz-tfa-msg"></span></form>`;
       $("wz-tfa-on").addEventListener("submit", async (ev) => {
         ev.preventDefault();
-        try { await api(`/api/auth/totp/enable?flow=${encodeURIComponent(r.flow)}`, { code: ev.target.elements.code.value }); await loadAuthState(); renderWizard(); }
+        const code = ev.target.elements.code.value;
+        try { await elevated(() => api(`/api/auth/totp/enable?flow=${encodeURIComponent(r.flow)}`, { code })); await loadAuthState(); renderWizard(); }
         catch (ex) { const m = $("wz-tfa-msg"); m.textContent = ex.message; m.classList.add("bad"); }
       });
       return;

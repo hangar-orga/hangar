@@ -21,7 +21,7 @@ from . import hoststats, power
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 ACTIONS = {a for a in os.environ.get("HELPER_ACTIONS", "").replace(" ", "").split(",") if a}
-KEEP_LABELS = ("com.docker.compose.project", "hangar.protect", "homelab.protect")
+KEEP_LABELS = ("com.docker.compose.project", "hangar.protect", "homelab.protect", "hangar.port")
 
 
 def _slim(ct):
@@ -33,6 +33,7 @@ def _slim(ct):
         "Ports": [{k: p.get(k) for k in ("PublicPort", "PrivatePort", "Type")} for p in ct.get("Ports") or []],
         "NetworkSettings": {"Networks": {n: {"IPAddress": v.get("IPAddress")} for n, v in nets.items()}},
         "HostConfig": {"NetworkMode": (ct.get("HostConfig") or {}).get("NetworkMode")},
+        "Exposed": ct.get("Exposed") or [],       # nur Portnummern (Host-Netz)
     }
 
 

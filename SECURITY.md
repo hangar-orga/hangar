@@ -78,3 +78,17 @@ Emergency switch (not recommended): `RUN_AS_ROOT=1` in `.env`.
 - Keep ports 8080 (or yours) and 8765 inside your LAN or tailnet. Never forward them on your router.
 - Secrets live in `.env` and `data/`. Both are git-ignored. Back up `data/` (login, history, SSH key,
   certificates).
+
+## Web interface discovery (network tab)
+
+To show `IP:port` links, dashboard and agent read the host's listening TCP ports and send an anonymous `GET /` to
+each of them **on the same host only** (a few known non-web ports are skipped; TLS certificates are not checked for
+this self-request, nothing confidential is sent). For containers in host network mode the helper looks up the port
+numbers declared by the image and passes on those numbers only.
+
+## App lock and confirmations
+
+Rules are enforced by the server. The app lock is a signed cookie that expires when the app has not been open for
+1–60 minutes; without it no data is served. Unlocking does not count as confirming an action. Changing the rules,
+two-factor or passkeys always needs a passkey or password plus code (a code alone is not enough). With "passkey only"
+for the app lock, password plus code remains as a way back in. The widget token is unaffected (read-only summary).

@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>Hangar</title>
   <script>
     // Theme, Akzent und Sprache vor dem ersten Zeichnen setzen (kein Aufblitzen)
@@ -12,6 +12,15 @@
       if (th && th !== "auto") r.setAttribute("data-theme", th);
       r.setAttribute("data-accent", ac || "blue");
       r.lang = lang || ((navigator.language || "de").slice(0, 2) === "de" ? "de" : "en");
+      r.setAttribute("data-size", ls.getItem("textsize") || "m");
+      // Kein versehentliches Zoomen (iOS ignoriert user-scalable=no für die Zwei-Finger-Geste)
+      document.addEventListener("gesturestart", function (e) { e.preventDefault(); }, { passive: false });
+      var photo = th === "photo" && ls.getItem("photo");
+      if (photo) {
+        r.setAttribute("data-photo", ls.getItem("photoMode") || "dark");
+        r.style.setProperty("--photo", 'url("' + photo + '")');
+        if (ls.getItem("photoAccent")) r.style.setProperty("--accent", ls.getItem("photoAccent"));
+      }
     })();
   </script>
   <!-- Web-App: Icon auf dem Homebildschirm, Vollbild ohne Safari-Leisten -->
@@ -24,7 +33,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="theme-color" content="#111214" id="theme-color">
   <meta name="format-detection" content="telephone=no">
-  <link rel="stylesheet" href="/static/style.css?v=0.2.2">
+  <link rel="stylesheet" href="/static/style.css?v=0.2.9">
 </head>
 <body>
   <header class="appbar">
@@ -47,12 +56,20 @@
   <div id="errors" class="errors" hidden></div>
   <main>
     <div id="overview">
-      <section><h2 class="section-title" id="h-totals"></h2><div id="totals"></div></section>
-      <section><div id="top" class="top-wrap"></div></section>
-      <section>
-        <div class="section-head"><h2 id="h-hosts"></h2><div class="seg" id="host-view" role="group"></div></div>
-        <div id="hosts" class="grid"></div>
+      <section data-sec="totals">
+        <div class="section-head"><button type="button" class="sec-toggle"><h2 id="h-totals"></h2></button></div>
+        <div class="sec-body"><div id="totals"></div></div>
       </section>
+      <section data-sec="top">
+        <div class="section-head"><button type="button" class="sec-toggle"><h2 id="h-top"></h2></button></div>
+        <div class="sec-body"><div id="top" class="top-wrap"></div></div>
+      </section>
+      <section data-sec="hosts">
+        <div class="section-head"><button type="button" class="sec-toggle"><h2 id="h-hosts"></h2></button><div class="seg" id="host-view" role="group"></div></div>
+        <div class="sec-body"><div id="hosts" class="grid"></div></div>
+      </section>
+      <div class="arrange-row"><button type="button" class="btn small" id="arrange-btn"></button>
+        <button type="button" class="btn small" id="arrange-reset" hidden></button></div>
     </div>
     <div id="services-page" hidden></div>
     <div id="detail" hidden></div>
@@ -67,8 +84,8 @@
     <div class="sheet-body" id="settings-body"></div>
   </dialog>
 
-  <script src="/static/app.js?v=0.2.2"></script>
-  <script src="/static/sensors.js?v=0.2.2"></script>
-  <script src="/static/setup.js?v=0.2.2"></script>
+  <script src="/static/app.js?v=0.2.9"></script>
+  <script src="/static/sensors.js?v=0.2.9"></script>
+  <script src="/static/setup.js?v=0.2.9"></script>
 </body>
 </html>

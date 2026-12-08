@@ -8,6 +8,8 @@ import time
 import httpx
 import psutil
 
+from . import webports
+
 HOST_PROC = "/host/proc" if os.path.isdir("/host/proc") else "/proc"
 HOST_SYS = "/host/sys" if os.path.isdir("/host/sys") else "/sys"
 HOST_FS = "/hostfs" if os.path.isdir("/hostfs") else "/"
@@ -344,7 +346,15 @@ def docker_list_direct():
     with httpx.Client(transport=httpx.HTTPTransport(uds=DOCKER_SOCK), timeout=3) as c:
         r = c.get("http://docker/containers/json", params={"all": "true"})
         r.raise_for_status()
-        return r.json()
+        out = r.json()
+        # Host-Netz: Docker listet keine Ports. Nur die im Image angegebenen Portnummern nachschlagen (sonst nichts).
+        for ct in out:
+            if ct.get("State") == "running" and (ct.get("HostConfig") or {}).get("NetworkMode") == "host":
+                info = c.get(f"http://docker/containers/{ct['Id']}/json")
+                if info.status_code == 200:
+                    exposed = (info.json().get("Config") or {}).get("ExposedPorts") or {}
+                    ct["Exposed"] = sorted(int(k.split("/")[0]) for k in exposed if k.endswith("/tcp"))
+        return out
 
 
 def docker_version_direct():
@@ -352,6 +362,10 @@ def docker_version_direct():
         r = c.get("http://docker/version")
         r.raise_for_status()
         return r.json().get("Version", "?")
+
+
+def _port_number(value):
+    return int(value) if str(value or "").isdigit() and 0 < int(value) < 65536 else None
 
 
 def containers():
@@ -385,6 +399,11 @@ def containers():
             "ports": _ports(ct),
             "networks": _networks(ct),
             "net_mode": (ct.get("HostConfig") or {}).get("NetworkMode"),
+            "_exposed": ct.get("Exposed") or [],
+            "_label_port": _port_number(ct.get("Labels", {}).get("hangar.port")),
+            # die Weboberfläche von Hangar selbst: ihren Port kennt sie (das Image nennt nur den Standardport)
+            "_own_port": _port_number(os.environ.get("PORT", "8080")) if os.environ.get("MODE", "dashboard") == "dashboard"
+                         and ct["Names"][0] == "/hangar" else None,
             "protected": ct.get("Labels", {}).get("hangar.protect") == "true" or ct.get("Labels", {}).get("homelab.protect") == "true" or ct.get("Image", "").startswith(("hangar", "homelab-dashboard")),
             "cpu": cpu,
             "mem": mem,
@@ -395,6 +414,10 @@ def containers():
 
 
 def collect():
+    web = webports.web_ports(HOST_PROC)
+    cts = containers()
+    if cts is not None:
+        webports.assign(cts, web)
     mem = psutil.virtual_memory()
     swap = psutil.swap_memory()
     dl = disks()
@@ -425,5 +448,6 @@ def collect():
         "uptime": int(time.time() - psutil.boot_time()),
         "net_rx": rx,
         "net_tx": tx,
-        "containers": containers(),
+        "containers": cts,
+        "web": web,
     }

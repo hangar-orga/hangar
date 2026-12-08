@@ -20,8 +20,8 @@ from fastapi.responses import FileResponse, JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from fastapi.staticfiles import StaticFiles
 
-from . import alerts, auth, demo, hoststats, i18n, power, sensors, setup, terminal, tlspin
-from .auth import COOKIE, ELEV_COOKIE, AuthStore, make_router, require_elevated
+from . import alerts, auth, demo, hoststats, i18n, power, sensors, setup, terminal, tlspin, widgetcfg
+from .auth import COOKIE, ELEV_COOKIE, LOCK_COOKIE, AuthStore, make_router, require_elevated, set_cookie
 from .historydb import HistoryDB
 
 log = logging.getLogger("dashboard")
@@ -588,7 +588,13 @@ if MODE == "dashboard":
             if token and hmac.compare_digest(token, auth_store.data["widget_token"]):
                 return await call_next(request)
         if auth_store.check_session(request.cookies.get(COOKIE)):
-            return await call_next(request)
+            if auth_store.locked(request.cookies.get(LOCK_COOKIE)):
+                return JSONResponse({"detail": i18n.tr("Die App ist gesperrt.", i18n.wants_en(request.headers)),
+                                     "locked": True}, status_code=423)
+            response = await call_next(request)
+            if auth_store.mode("app") != "off":     # solange die App offen ist, bleibt sie entsperrt
+                set_cookie(request, response, LOCK_COOKIE, auth_store.make_unlock(), auth_store.policy()["lock_after"] * 60)
+            return response
         return JSONResponse({"detail": i18n.tr("nicht angemeldet", i18n.wants_en(request.headers)),
                              "setup_needed": not auth_store.user}, status_code=401)
 
@@ -654,7 +660,7 @@ if MODE == "dashboard":
 
     @app.post("/api/sensors/fans")
     async def fan_control(body: FanReq, request: Request):
-        require_elevated(auth_store, request, auth_enabled)
+        require_elevated(auth_store, request, auth_enabled, "power")
         return await sensors_action("fan_control", "Lüftersteuerung ist in config.yml aus (features.fan_control).",
                                     "/fans", {"id": body.id, "action": body.action, "points": body.points}, request)
 
@@ -746,7 +752,7 @@ if MODE == "dashboard":
 
     @app.post("/api/power/action")
     async def power_action(body: PowerReq, request: Request):
-        require_elevated(auth_store, request, auth_enabled)
+        require_elevated(auth_store, request, auth_enabled, "power")
         kind, rest = _parse_machine(body.machine)
         who = request.client.host if request.client else "?"
         log.warning("Energie-Aktion: %s auf %s (von %s)", body.action, body.machine, who)
@@ -798,7 +804,7 @@ if MODE == "dashboard":
     @app.post("/api/power/pve-setup")
     async def pve_setup(body: PveSetup, request: Request):
         """Einmalig: Energie-Rechte für den Dashboard-Token anlegen. Das Admin-Passwort wird nicht gespeichert."""
-        require_elevated(auth_store, request, auth_enabled)
+        require_elevated(auth_store, request, auth_enabled, "power")
         pve = (state.cfg or {}).get("proxmox")
         if not pve:
             raise HTTPException(400, "Proxmox ist nicht eingerichtet.")
@@ -885,7 +891,7 @@ if MODE == "dashboard":
 
     @app.post("/api/terminal/test")
     async def terminal_test(body: PowerReq, request: Request):
-        require_elevated(auth_store, request, auth_enabled)
+        require_elevated(auth_store, request, auth_enabled, "terminal")
         tg = terminal_target(body.machine)
         try:
             return await terminal.test(tg)
@@ -894,7 +900,7 @@ if MODE == "dashboard":
 
     @app.post("/api/terminal/forget")
     async def terminal_forget(body: PowerReq, request: Request):
-        require_elevated(auth_store, request, auth_enabled)
+        require_elevated(auth_store, request, auth_enabled, "terminal")
         tg = terminal_target(body.machine)
         terminal.forget_host(tg["host"], tg["port"])
         log.warning("Host-Schlüssel vergessen: %s", tg["host"])
@@ -908,7 +914,8 @@ if MODE == "dashboard":
             await ws.close(code=4403)
             return
         if auth_enabled():
-            if not auth_store.check_session(ws.cookies.get(COOKIE)) or not auth_store.elev_until(ws.cookies.get(ELEV_COOKIE)):
+            if (not auth_store.check_session(ws.cookies.get(COOKIE)) or auth_store.locked(ws.cookies.get(LOCK_COOKIE))
+                    or not auth_store.confirmed("terminal", ws.cookies.get(ELEV_COOKIE))):
                 await ws.close(code=4401)
                 return
         try:
@@ -928,6 +935,7 @@ if MODE == "dashboard":
 
     @app.post("/api/hosts/{host}/containers/{name}/{action}")
     async def container_action(host: str, name: str, action: str, request: Request):
+        require_elevated(auth_store, request, auth_enabled, "containers")
         snap_host = next((h for h in (state.snapshot or {}).get("hosts", []) if h["name"] == host), None)
         cfg_host = next((h for h in (state.cfg or {}).get("hosts", []) if h["name"] == host), None)
         if DEMO:
@@ -970,7 +978,21 @@ if MODE == "dashboard":
     @app.get("/api/widget")
     def widget(request: Request, lang: str = ""):
         """Kompakte Zusammenfassung für Homebildschirm-Widgets (Scriptable u. a.)."""
-        return widget_summary(state.snapshot, en=(lang == "en") if lang else i18n.wants_en(request.headers))
+        data = widget_summary(state.snapshot, en=(lang == "en") if lang else i18n.wants_en(request.headers))
+        return {**data, "style": widgetcfg.style()}
+
+    # Editor: nur mit Anmeldung (das Widget-Token darf nur /api/widget lesen)
+    @app.get("/api/widget-config")
+    def widget_config():
+        return {"config": widgetcfg.load(), "themes": widgetcfg.THEMES}
+
+    @app.post("/api/widget-config")
+    async def widget_config_save(request: Request):
+        try:
+            body = await request.json()
+        except ValueError:
+            raise HTTPException(400, "Ungültige Daten.")
+        return {"config": widgetcfg.save(body)}
 
     @app.get("/sw.js")
     def service_worker():

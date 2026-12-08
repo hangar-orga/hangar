@@ -83,3 +83,17 @@ kommt Hangar aber nicht an `/etc/shadow`, `/root` und die `~/.ssh`-Ordner. Notau
 - Lass Port 8080 (oder deinen) und 8765 im LAN oder Tailnet. Leite sie nie am Router nach außen weiter.
 - Geheimnisse liegen in `.env` und `data/`. Beides ignoriert git. Sichere `data/` (Login, Verlauf, SSH-Schlüssel,
   Zertifikate).
+
+## Suche nach Weboberflächen (Netzwerk-Tab)
+
+Für die `IP:Port`-Links lesen Dashboard und Agent die lauschenden TCP-Ports des Hosts und rufen jeden **nur auf
+demselben Host** anonym mit `GET /` auf (einige bekannte Nicht-Web-Ports werden ausgelassen; bei diesem Selbstaufruf
+wird das Zertifikat nicht geprüft, es wird nichts Vertrauliches gesendet). Bei Containern im Host-Netz schlägt der
+Helfer die im Image angegebenen Portnummern nach und gibt nur diese Zahlen weiter.
+
+## App-Sperre und Bestätigungen
+
+Die Regeln setzt der Server durch. Die App-Sperre ist ein signiertes Cookie, das abläuft, wenn die App 1–60 Minuten
+nicht offen war; ohne gibt es keine Daten. Entsperren zählt nicht als Bestätigung einer Aktion. Regeln, Zwei-Faktor
+und Passkeys zu ändern verlangt immer Passkey oder Passwort mit Code (ein Code allein reicht nicht). Bei „nur Passkey“
+bleibt für die App-Sperre Passwort mit Code als Rückweg. Das Widget-Token ist nicht betroffen (nur Lesen).

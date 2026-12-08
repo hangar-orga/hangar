@@ -31,6 +31,18 @@ COOKIE = "hd_session"
 ELEV_COOKIE = "hd_elev"   # frische Anmeldung für heikle Aktionen (Neustart, Terminal …)
 ELEV_SECONDS = 600
 SESSION_SECONDS = 30 * 86400
+LOCK_COOKIE = "hd_unlock"   # App-Sperre: läuft ab, wenn die App eine Weile nicht offen war
+EVERY_SECONDS = 60          # "jedes Mal": die Bestätigung gilt nur für die unmittelbar folgende Aktion
+# Wofür wird was verlangt? strong = Passkey oder Passwort+Code, passkey = nur Passkey (Face ID), totp = nur Code,
+# password = Passwort (+Code, falls aktiv), off = nichts, auto = Passkey, sobald Zwei-Faktor und Passkey da sind
+POLICY_CHOICES = {
+    "app": ("auto", "off", "passkey", "totp", "password", "strong"),
+    "terminal": ("strong", "passkey", "totp", "password"),
+    "power": ("strong", "passkey", "totp", "password"),
+    "containers": ("off", "strong", "passkey", "totp", "password"),
+}
+POLICY_DEFAULT = {"app": "auto", "terminal": "strong", "power": "strong", "containers": "off"}
+LOCK_MINUTES = (1, 5, 15, 60)
 MAX_FAILS, LOCK_SECONDS = 5, 300
 GLOBAL_MAX_FAILS = 20  # zusätzlich über alle Absender zusammen (Absender-Adresse kann hinter Proxys gleich oder gefälscht sein)
 ISSUER = "Hangar"
@@ -147,24 +159,80 @@ class AuthStore:
     def _sign(self, payload):
         return _b64(hmac.new(self.data["secret"].encode(), payload.encode(), hashlib.sha256).digest())
 
-    def make_elev(self):
+    def _make(self, kind, seconds, **extra):
         payload = _b64(json.dumps({"e": self.user["name"], "v": self.user.get("sv", 0),
-                                   "exp": int(time.time()) + ELEV_SECONDS}).encode())
-        return f"{payload}.{self._sign('elev:' + payload)}"
+                                   "exp": int(time.time()) + seconds, **extra}).encode())
+        return f"{payload}.{self._sign(kind + ':' + payload)}"
 
-    def elev_until(self, token):
-        """Bis wann die frische Anmeldung gilt (Unix-Zeit) oder 0."""
+    def _read(self, kind, token):
         if not token or not self.user or "." not in token:
-            return 0
+            return None
         payload, sig = token.rsplit(".", 1)
-        if not hmac.compare_digest(sig, self._sign("elev:" + payload)):
-            return 0
+        if not hmac.compare_digest(sig, self._sign(kind + ":" + payload)):
+            return None
         try:
             p = json.loads(_unb64(payload))
         except ValueError:
-            return 0
+            return None
         ok = p.get("e") == self.user["name"] and p.get("v") == self.user.get("sv", 0) and p.get("exp", 0) > time.time()
-        return p["exp"] if ok else 0
+        return p if ok else None
+
+    def make_elev(self, methods):
+        """Frische Bestätigung; merkt sich, womit (password, totp, passkey)."""
+        return self._make("elev", ELEV_SECONDS, t=int(time.time()), m=sorted(methods))
+
+    def elev_until(self, token):
+        """Bis wann die frische Bestätigung gilt (Unix-Zeit) oder 0."""
+        p = self._read("elev", token)
+        return p["exp"] if p else 0
+
+    # ---- Regeln
+    def policy(self):
+        raw = self.data.get("policy") or {}
+        out = {a: raw.get(a) if raw.get(a) in choices else POLICY_DEFAULT[a] for a, choices in POLICY_CHOICES.items()}
+        out["every"] = [a for a in ("terminal", "power", "containers") if a in (raw.get("every") or [])]
+        out["lock_after"] = raw.get("lock_after") if raw.get("lock_after") in LOCK_MINUTES else 1
+        return out
+
+    def mode(self, area):
+        u = self.user or {}
+        mode = "strong" if area == "admin" else self.policy()[area]
+        if mode == "auto":
+            mode = "passkey" if u.get("totp") and u.get("passkeys") else "off"
+        if mode == "totp" and not u.get("totp"):
+            mode = "password"
+        if mode == "passkey" and not u.get("passkeys"):
+            mode = "strong"
+        return mode
+
+    def satisfies(self, area, methods):
+        mode, m = self.mode(area), set(methods)
+        full = "password" in m and ("totp" in m or not (self.user or {}).get("totp"))   # komplette Anmeldung
+        if mode == "off":
+            return True
+        if mode == "totp":
+            return "totp" in m
+        if mode == "password":
+            return full
+        if mode == "passkey":
+            # App-Sperre: Passwort+Code bleibt als Notweg (sonst wäre man ohne das Handy ausgesperrt)
+            return "passkey" in m or (area == "app" and full)
+        return "passkey" in m or full
+
+    def confirmed(self, area, token):
+        if self.mode(area) == "off":
+            return True
+        p = self._read("elev", token)
+        if not p:
+            return False
+        window = EVERY_SECONDS if area in self.policy()["every"] else ELEV_SECONDS
+        return time.time() - p.get("t", 0) <= window and self.satisfies(area, p.get("m") or [])
+
+    def make_unlock(self):
+        return self._make("lock", self.policy()["lock_after"] * 60)
+
+    def locked(self, token):
+        return bool(self.user) and self.mode("app") != "off" and not self._read("lock", token)
 
     def check_session(self, token):
         if not token or not self.user or "." not in token:
@@ -264,14 +332,40 @@ class Flow(BaseModel):
     flow: str
     credential: dict
     name: str = ""
+    purpose: str = "login"      # login | confirm | unlock
 
 
-def require_elevated(store, request, enabled):
-    """Heikle Aktionen: nur mit frischer Anmeldung (403 + elevate=True sagt der Oberfläche, dass sie nachfragen soll)."""
+class Confirm(BaseModel):
+    password: str = ""
+    code: str = ""
+    purpose: str = "confirm"    # confirm | unlock
+
+
+class Area(BaseModel):
+    area: str
+
+
+class Policy(BaseModel):
+    app: str
+    terminal: str
+    power: str
+    containers: str
+    every: list = []
+    lock_after: int = 1
+
+
+def set_cookie(request, response, name, value, seconds):
+    response.set_cookie(name, value, max_age=seconds, httponly=True, samesite="strict", secure=_is_https(request), path="/")
+
+
+def require_elevated(store, request, enabled, area="admin"):
+    """Heikle Aktionen: Bestätigung laut Regel (403 + elevate=True sagt der Oberfläche, dass sie nachfragen soll).
+    area "admin" (Einstellungen ändern) verlangt immer Passkey oder Passwort+Code."""
     if not enabled():
         return
-    if not store.elev_until(request.cookies.get(ELEV_COOKIE)):
-        raise HTTPException(403, detail={"elevate": True, "message": "Bitte zur Bestätigung erneut anmelden."})
+    if not store.confirmed(area, request.cookies.get(ELEV_COOKIE)):
+        raise HTTPException(403, detail={"elevate": True, "area": area, "mode": store.mode(area),
+                                         "message": "Bitte zur Bestätigung erneut anmelden."})
 
 
 def make_router(store: AuthStore, enabled):
@@ -286,19 +380,45 @@ def make_router(store: AuthStore, enabled):
         if not session_ok(request):
             raise HTTPException(401, "nicht angemeldet")
 
-    def login_response(request, response):
+    def need_unlocked(request):
+        need_login(request)
+        if enabled() and store.locked(request.cookies.get(LOCK_COOKIE)):
+            raise HTTPException(423, detail={"locked": True, "message": "Die App ist gesperrt."})
+
+    def need_admin(request):
+        need_unlocked(request)
+        require_elevated(store, request, enabled)
+
+    def unlock(request, response):
+        set_cookie(request, response, LOCK_COOKIE, store.make_unlock(), store.policy()["lock_after"] * 60)
+
+    def elevate(request, response, methods):
+        set_cookie(request, response, ELEV_COOKIE, store.make_elev(methods), ELEV_SECONDS)
+
+    def login_response(request, response, methods):
         _ok(request)
-        response.set_cookie(COOKIE, store.make_session(), max_age=SESSION_SECONDS, httponly=True,
-                            samesite="strict", secure=_is_https(request), path="/")
-        # jede frische Anmeldung (Passwort+Code oder Passkey) gilt 10 min als "bestätigt"
-        response.set_cookie(ELEV_COOKIE, store.make_elev(), max_age=ELEV_SECONDS, httponly=True,
-                            samesite="strict", secure=_is_https(request), path="/")
+        set_cookie(request, response, COOKIE, store.make_session(), SESSION_SECONDS)
+        elevate(request, response, methods)     # frische Anmeldung gilt 10 min als "bestätigt"
+        unlock(request, response)
         return {"ok": True, "elevated_until": int(time.time()) + ELEV_SECONDS}
+
+    def confirm_response(request, response, purpose, methods):
+        """Bereits angemeldet: nur entsperren oder nur eine Aktion bestätigen (Entsperren bestätigt keine Aktionen)."""
+        _ok(request)
+        if purpose == "unlock":
+            if not store.satisfies("app", methods):
+                raise HTTPException(403, "Damit lässt sich die App laut deinen Regeln nicht entsperren.")
+            unlock(request, response)
+        else:
+            need_unlocked(request)
+            elevate(request, response, methods)
+        return {"ok": True}
 
     @r.get("/state")
     def state(request: Request):
         u = store.user
         logged = bool(u) and session_ok(request)
+        locked = logged and enabled() and store.locked(request.cookies.get(LOCK_COOKIE))
         return {
             "enabled": enabled(),
             "setup_needed": enabled() and not u,
@@ -310,7 +430,10 @@ def make_router(store: AuthStore, enabled):
             "passkey_possible": _https_origin(request) is not None or (
                 (request.headers.get("host") or "").split(":")[0].endswith(".ts.net") and _is_https(request)),
             "has_passkeys": bool(u and u.get("passkeys")),
-            "widget_token": store.data["widget_token"] if logged else None,
+            "widget_token": store.data["widget_token"] if logged and not locked else None,
+            "locked": locked,
+            "policy": store.policy() if logged else None,
+            "app_lock": store.mode("app") if logged else None,
             "elevated_until": store.elev_until(request.cookies.get(ELEV_COOKIE)) if logged else 0,
         }
 
@@ -325,7 +448,7 @@ def make_router(store: AuthStore, enabled):
                                   "totp": None, "totp_last": -1, "passkeys": [], "sv": 0}
             store.save()
         log.info("Konto %s angelegt", body.username.strip())
-        return login_response(request, response)
+        return login_response(request, response, ["password"])
 
     @r.post("/login")
     def login(body: Creds, request: Request, response: Response):
@@ -344,12 +467,65 @@ def make_router(store: AuthStore, enabled):
                     raise HTTPException(401, "Code falsch oder abgelaufen.")
                 u["totp_last"] = used
                 store.save()
-        return login_response(request, response)
+        return login_response(request, response, ["password", "totp"] if u.get("totp") else ["password"])
+
+    @r.post("/confirm")
+    def confirm(body: Confirm, request: Request, response: Response):
+        """Erneut bestätigen ohne neue Anmeldung: Passwort (+Code) oder nur der Code."""
+        need_login(request)
+        _check_lock(request)
+        u, methods = store.user, []
+        if body.password:
+            if not check_password(body.password, u["pw"]):
+                _fail(request)
+                raise HTTPException(401, "Passwort falsch.")
+            methods.append("password")
+            if u.get("totp") and not body.code:
+                return {"ok": False, "need_totp": True}
+        if body.code and u.get("totp"):
+            with store.lock:
+                used = totp_check(u["totp"], body.code, u.get("totp_last", -1))
+                if used is None:
+                    _fail(request)
+                    raise HTTPException(401, "Code falsch oder abgelaufen.")
+                u["totp_last"] = used
+                store.save()
+            methods.append("totp")
+        if not methods:
+            raise HTTPException(400, "Bitte Passwort oder Code eingeben.")
+        return confirm_response(request, response, body.purpose, methods)
+
+    @r.post("/check")
+    def check(body: Area, request: Request):
+        """Die Oberfläche fragt vorab, ob für einen Bereich noch bestätigt werden muss."""
+        need_unlocked(request)
+        if body.area not in (*POLICY_CHOICES, "admin") or body.area == "app":
+            raise HTTPException(404, "Bereich unbekannt.")
+        require_elevated(store, request, enabled, body.area)
+        return {"ok": True}
+
+    @r.post("/policy")
+    def set_policy(body: Policy, request: Request, response: Response):
+        need_admin(request)
+        wanted = body.model_dump()
+        for area, choices in POLICY_CHOICES.items():
+            if wanted[area] not in choices:
+                raise HTTPException(400, "Unbekannte Einstellung.")
+            if wanted[area] == "passkey" and not store.user.get("passkeys"):
+                raise HTTPException(400, "Dafür zuerst einen Passkey anlegen.")
+            if wanted[area] == "totp" and not store.user.get("totp"):
+                raise HTTPException(400, "Dafür zuerst Zwei-Faktor einrichten.")
+        with store.lock:
+            store.data["policy"] = wanted
+            store.save()
+        unlock(request, response)       # wer die Regel gerade ändert, bleibt auf diesem Gerät drin
+        return {"policy": store.policy(), "app_lock": store.mode("app")}
 
     @r.post("/logout")
     def logout(response: Response):
         response.delete_cookie(COOKIE, path="/")
         response.delete_cookie(ELEV_COOKIE, path="/")
+        response.delete_cookie(LOCK_COOKIE, path="/")
         return {"ok": True}
 
     @r.post("/logout-all")
@@ -363,7 +539,7 @@ def make_router(store: AuthStore, enabled):
 
     @r.post("/password")
     def change_password(body: PwChange, request: Request, response: Response):
-        need_login(request)
+        need_unlocked(request)
         _check_lock(request)
         if not check_password(body.old, store.user["pw"]):
             _fail(request)
@@ -374,12 +550,12 @@ def make_router(store: AuthStore, enabled):
             store.user["pw"] = hash_password(body.new)
             store.user["sv"] = store.user.get("sv", 0) + 1  # andere Geräte abmelden
             store.save()
-        return login_response(request, response)
+        return login_response(request, response, ["password"])
 
     # --- TOTP
     @r.post("/totp/begin")
     def totp_begin(request: Request):
-        need_login(request)
+        need_admin(request)
         secret = totp_new_secret()
         uri = totp_uri(secret, store.user["name"])
         flow = secrets.token_urlsafe(16)
@@ -392,8 +568,8 @@ def make_router(store: AuthStore, enabled):
         return {"flow": flow, "secret": secret, "uri": uri, "qr_svg": qr}
 
     @r.post("/totp/enable")
-    def totp_enable(body: Code, request: Request, flow: str = ""):
-        need_login(request)
+    def totp_enable(body: Code, request: Request, response: Response, flow: str = ""):
+        need_admin(request)
         item = challenges.pop(flow, None)
         if not item or item[1] < time.time():
             raise HTTPException(400, "Einrichtung abgelaufen, bitte neu starten.")
@@ -404,11 +580,13 @@ def make_router(store: AuthStore, enabled):
         with store.lock:
             store.user["totp"], store.user["totp_last"] = item[0], used
             store.save()
+        elevate(request, response, ["password", "totp"])    # Code gerade bewiesen
+        unlock(request, response)
         return {"ok": True}
 
     @r.post("/totp/disable")
     def totp_disable(body: Code, request: Request):
-        need_login(request)
+        need_admin(request)
         _check_lock(request)
         if not check_password(body.password, store.user["pw"]):
             _fail(request)
@@ -421,7 +599,7 @@ def make_router(store: AuthStore, enabled):
     # --- Widget-Token
     @r.post("/widget-token")
     def new_widget_token(request: Request):
-        need_login(request)
+        need_unlocked(request)
         with store.lock:
             store.data["widget_token"] = secrets.token_urlsafe(24)
             store.save()
@@ -444,7 +622,7 @@ def make_router(store: AuthStore, enabled):
 
     @r.post("/passkey/register/begin")
     def pk_reg_begin(request: Request):
-        need_login(request)
+        need_admin(request)
         from webauthn import generate_registration_options, options_to_json
         from webauthn.helpers.structs import (AuthenticatorSelectionCriteria, PublicKeyCredentialDescriptor,
                                               ResidentKeyRequirement, UserVerificationRequirement)
@@ -459,8 +637,8 @@ def make_router(store: AuthStore, enabled):
         return {"flow": remember(opts.challenge, rp_id, origin), "options": json.loads(options_to_json(opts))}
 
     @r.post("/passkey/register/finish")
-    def pk_reg_finish(body: Flow, request: Request):
-        need_login(request)
+    def pk_reg_finish(body: Flow, request: Request, response: Response):
+        need_admin(request)
         from webauthn import verify_registration_response
         item = challenges.pop(body.flow, None)
         if not item or item[1] < time.time():
@@ -476,6 +654,7 @@ def make_router(store: AuthStore, enabled):
                 "id": _b64(v.credential_id), "key": _b64(v.credential_public_key), "count": v.sign_count,
                 "name": (body.name or "Passkey")[:60], "created": int(time.time()), "rp": item[2]})
             store.save()
+        unlock(request, response)       # der neue Passkey kann die App-Sperre gerade erst aktiviert haben
         return {"ok": True}
 
     @r.post("/passkey/login/begin")
@@ -513,11 +692,14 @@ def make_router(store: AuthStore, enabled):
             key["count"] = v.new_sign_count
             key["used"] = int(time.time())
             store.save()
-        return login_response(request, response)
+        if body.purpose in ("confirm", "unlock"):
+            need_login(request)
+            return confirm_response(request, response, body.purpose, ["passkey"])
+        return login_response(request, response, ["passkey"])
 
     @r.delete("/passkey/{pk_id}")
     def pk_delete(pk_id: str, request: Request):
-        need_login(request)
+        need_admin(request)
         with store.lock:
             store.user["passkeys"] = [k for k in store.user.get("passkeys", []) if k["id"] != pk_id]
             store.save()
