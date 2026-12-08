@@ -1,0 +1,31 @@
+# Hangar dashboard + local host collector. Runs on a Raspberry Pi (arm64) or any Linux box with Docker.
+# Start: ./install.sh   (or: docker compose up -d --build; first build takes a minute)
+services:
+  dashboard:
+    build: .
+    image: ${HANGAR_IMAGE:-hangar:latest}
+    container_name: hangar
+    restart: unless-stopped
+    labels:
+      hangar.protect: "true"       # Hangar never lets you stop itself from its own UI
+    pid: host                      # needed to read RAM per container (see host processes)
+    env_file: .env
+    environment:
+      MODE: dashboard
+      CONFIG: /config/config.yml
+      PORT: ${HANGAR_PORT:-8080}   # web UI port
+    # Host network: needed for Wake-on-LAN (broadcast into your LAN) and so proxies see real client IPs
+    network_mode: host
+    volumes:
+      - ./config.yml:/config/config.yml:ro   # optional: the setup assistant stores its settings in ./data
+      - ./data:/data               # history (SQLite), login, SSH key - survives updates
+      # Local system stats (read-only):
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/hostfs:ro
+      # Note: ":ro" does NOT stop Docker API commands. Whether Hangar may control containers is decided by
+      # features.container_actions and the per-host "actions" in config.yml (both off by default).
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      # Tailscale (optional): lets the setup assistant list the devices in your tailnet (Hangar only reads the status).
+      # Without Tailscale on the host this folder stays empty and the assistant shows a hint.
+      - /var/run/tailscale:/var/run/tailscale:ro

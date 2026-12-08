@@ -1,0 +1,27 @@
+# Changelog
+
+## 0.2.0-alpha – setup assistant
+
+- New: setup assistant on first start (and from Settings): account with TOTP/passkeys, host self-test, devices from
+  Tailscale / LAN scan / manual entry, per-device capability check over SSH, ntfy with test message, phone install guide
+- New: devices without an agent (ping status, Wake-on-LAN, SSH terminal, restart / shut down when permitted)
+- New: `install.sh` asks "brand-new device or already running?" and, after asking each time, installs a system update,
+  SSH, Docker + Compose, Tailscale (incl. sign-in and HTTPS via `tailscale serve`) and smartmontools/ethtool;
+  `--dry-run`, `--yes`, German/English. `deploy.sh --fresh` (falls back to tar when rsync is missing)
+- Dashboard hides or greys out features the self-test found unsupported instead of showing errors
+- Help → "App on the home screen" guide for iPhone and Android
+
+## 0.1.2-alpha – first public version
+
+- Fixed: browsers could keep an outdated start page after an update and then miss new features (app files are now always revalidated).
+
+- Overview, host, Proxmox node and VM pages with live values and history up to 30 days (SQLite)
+- Services with reachability check, network page with IPs and container ports
+- Container actions, Wake-on-LAN with MAC detection, restart / shutdown of hosts, Proxmox nodes and VMs (all opt-in)
+- SSH terminal in the browser with snippets and a key bar for phones
+- Push notifications via ntfy or webhook: outages, stopped containers and VMs, restarts, storage, temperature, sustained RAM/CPU, Pi undervoltage, locked sign-ins
+- Sign-in with password, TOTP and passkeys; re-authentication for risky actions
+- iPhone web app with pull-to-refresh, Scriptable widgets for home and lock screen
+- 13 themes, 5 accent colours, German and English (UI, server messages, widget)
+- Hangar sensors for Proxmox / bare Linux: temperatures, SMART values and self-tests, fan speeds and fan curves
+- Demo mode with 30 days of made-up history

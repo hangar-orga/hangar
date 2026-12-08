@@ -1,0 +1,233 @@
+<p align="center"><img src="docs/logo.png" width="96" alt="Hangar logo"></p>
+<h1 align="center">Hangar</h1>
+<p align="center"><b>Your homelab, parked in one place.</b><br>
+A small, self-hosted dashboard for Raspberry Pis, Proxmox and Docker, built for the iPhone first.</p>
+<p align="center"><a href="README.de.md">Deutsch</a> · <a href="#quick-start">Quick start</a> · <a href="#features">Features</a> · <a href="#security">Security</a> · <a href="#how-it-was-made">How it was made</a></p>
+
+![Overview](docs/overview.png)
+
+> **Alpha.** Hangar runs 24/7 in one homelab and works well there, but it hasn't seen many other setups yet.
+> Bug reports are very welcome.
+
+## Features
+
+- **Set up in minutes.** One install script, then a setup assistant in the browser: account, self-test, devices from
+  Tailscale or a network scan, notifications. Whatever a machine can't do is greyed out instead of throwing errors.
+- **Devices without an agent.** Ping status, Wake-on-LAN, terminal and restart over SSH, for anything with an IP.
+- **Everything at a glance.** CPU, RAM, disks, temperature, power estimate, network, uptime, containers, Proxmox nodes, VMs and LXCs.
+- **History** for up to 30 days, with charts for every machine (stored in SQLite).
+- **Service tiles** with a reachability check and response time.
+- **Network page.** LAN and Tailscale IPs of every machine, plus the ports each container exposes. Tap a port to open it.
+- **Control, opt-in only.** Start, stop and restart containers. Restart or shut down hosts, Proxmox nodes and VMs.
+  **Wake-on-LAN** with automatic MAC detection.
+- **Terminal in the browser.** SSH into your machines, with one-tap command snippets and a special-key bar for the phone.
+  It needs a fresh sign-in.
+- **Hardware sensors** for the Proxmox host: temperatures, **SMART** values and self-tests, fan speeds and **fan curves** you drag with your finger.
+- **Push notifications** via [ntfy](https://ntfy.sh) or a webhook when a host, service or container goes down, a disk fills up or it gets hot.
+  You get one message when it breaks and another when it's fine again.
+- **Sign-in.** Password, authenticator app (TOTP) and **passkeys** (Face ID / Touch ID). Risky actions ask you to sign in again.
+- **Phone first.**
+  - Installs as an app with its own icon on iPhone and Android.
+  - Pull to refresh.
+  - Home and lock screen **widgets** via [Scriptable](https://scriptable.app).
+- **13 themes** (from OLED black to Synthwave), 5 accent colours, German and English.
+- **Small.**
+  - One Docker image of about 60 MB RAM.
+  - No build step, no Node, no external CDN.
+  - Python (FastAPI) plus a single vanilla-JS page.
+
+| | |
+|---|---|
+| ![Host detail](docs/host.png) | ![Light theme](docs/light.png) |
+
+![On the iPhone](docs/phones.png)
+
+## How it works
+
+There is one image with two modes:
+
+| Mode | Where | What |
+|---|---|---|
+| `dashboard` | one always-on machine (e.g. a Pi) | Web UI. Polls everything every few seconds and reads its own host directly. |
+| `agent` | every other Linux host (VMs, more Pis, NAS) | Serves only `/agent/stats` on port 8765. Protected by a shared token. |
+
+Proxmox needs no agent, because Hangar talks to its API. Hangar is designed for a private network such as your LAN or
+[Tailscale](https://tailscale.com). Don't expose it to the internet.
+
+## Quick start
+
+### Install (recommended)
+
+Runs on Debian, Raspberry Pi OS (64-bit, Lite is fine) and Ubuntu, on a Pi, a mini PC or a VM.
+
+```bash
+sudo apt update && sudo apt install -y git
+git clone https://github.com/aaron-delo/hangar.git && cd hangar
+./install.sh
+```
+
+`install.sh` first asks whether this is a **brand-new device** or one that **is already running**.
+
+- **Brand-new device:** it offers a system update, the SSH server, Docker with Compose, Tailscale (with sign-in) and a
+  few helper tools. It asks before each one.
+- **Already running:** just Hangar, plus Tailscale if you want it.
+
+Nothing is installed without asking. Other options:
+
+- `--dry-run` shows what would happen.
+- `--yes` answers everything with yes.
+- `--help` lists all options.
+
+Running the script again is safe and works as an update.
+
+Then open `http://<device>:8080`. A **setup assistant** walks you through six steps:
+
+1. Admin account, with optional authenticator app and passkeys
+2. Self-test of this machine (Docker, Wake-on-LAN, restart, SMART, fans)
+3. Adding devices from your tailnet, a network scan or by hand
+4. Checking what each device can do, over SSH
+5. Push notifications via ntfy, with a test message
+6. Installing Hangar on your phone's home screen
+
+You can reopen it any time under **Settings → Setup**.
+Its settings live in `data/setup.json`; anything you put in `config.yml` takes precedence.
+
+Devices added there need no agent. Hangar uses its own SSH key. If you type a password, it is used once to install
+that key and is never stored. Restart and shut down are only offered when `sudo -n` or root allows them on the device.
+
+### Try it with fake data
+
+```bash
+git clone https://github.com/aaron-delo/hangar.git && cd hangar
+cp .env.example .env && sed -i.bak 's/^DEMO=0/DEMO=1/' .env
+touch config.yml
+docker compose up -d --build      # then open http://<host>:8080
+```
+
+### Real setup (by hand)
+
+1. **Dashboard host.** Create the settings:
+   ```bash
+   cp .env.example .env              # set AGENT_TOKEN: openssl rand -hex 24
+   cp config.example.yml config.yml  # list your machines and services
+   docker compose up -d --build
+   ```
+2. **Every other host.** Copy the folder there with the same `.env`, then run:
+   ```bash
+   docker compose -f docker-compose.agent.yml up -d --build
+   ```
+   Then add the host to `config.yml` with `agent: http://<host>:8765`.
+3. **Proxmox (optional).** Create a read-only API token on the Proxmox host:
+   ```bash
+   pveum user add hangar@pve
+   pveum acl modify / --users hangar@pve --roles PVEAuditor
+   pveum user token add hangar@pve hangar --privsep 0
+   ```
+   Put the secret into `.env` as `PVE_TOKEN_SECRET` and fill in the `proxmox:` block in `config.yml`.
+   The power buttons can set up their own narrow role later, with one click.
+
+Hangar re-reads `config.yml` on every poll, so changes need no restart.
+To update, run `git pull && docker compose up -d --build`. Your history, account and keys stay in `./data`.
+
+### Turning on control features
+
+Control features are **off by default**, and each one needs two switches:
+
+```yaml
+features:            # 1. globally in config.yml
+  container_actions: true
+  wol: true
+  power_actions: true
+  terminal: true
+
+hosts:
+  - name: pi
+    local: true
+    actions: [containers, power]   # 2a. per local host
+    ssh: { user: pi }              #     terminal access
+```
+
+For agents, the second switch goes in that host's `.env`: `AGENT_ACTIONS=containers,power`.
+Hangar never lets you stop its own container.
+
+### Terminal
+
+The first time you open a terminal, Hangar creates its own SSH key and shows the matching `authorized_keys` line to copy.
+It remembers host keys on first use and warns you loudly if one changes.
+
+### Hardware sensors (Proxmox or any systemd Linux)
+
+A single Python file without dependencies runs on the host itself (not in Docker) and needs `smartmontools`.
+Copy the `sensors/` folder there and run as root:
+
+```bash
+LISTEN=<host-ip> ALLOW_IPS=<dashboard-ip> ALLOW_SMART_TESTS=1 ./install.sh
+```
+
+Put the generated token from `/etc/hangar-sensors.env` into the dashboard's `.env` as `SENSORS_TOKEN`, add
+`proxmox.sensors: http://<host-ip>:8766` to `config.yml` and turn on `features.smart_tests` / `features.fan_control`.
+`./install.sh --remove` uninstalls everything.
+
+**Fans** need a supported chip. Nuvoton NCT67xx works with `FAN_DRIVER=nct6775`. Control stays off until you add
+`ALLOW_FANS=1`. The curve is written into the chip's own automatic mode, so the hardware keeps regulating even if
+Hangar is down. No point may go below 20 %, the curve has to reach 100 % by 80 °C, and the firmware curve comes back
+when the service stops. Writing fan curves is **experimental**: it has only been tested against a simulated chip, not yet on real
+hardware. **Watch your temperatures** after changing anything.
+
+### Notifications
+
+1. Install the ntfy app.
+2. Subscribe to a long, random topic.
+3. Add the topic to `config.yml`:
+
+```yaml
+alerts:
+  ntfy: https://ntfy.sh/your-long-secret-topic
+  lang: en
+```
+
+**Settings → Notifications → Send test** checks that it works.
+
+### iPhone
+
+- **Web app.** Open Hangar in Safari, then tap Share → Add to Home Screen.
+- **HTTPS.** Run `tailscale serve --bg 8080` to give Hangar a real `https://…ts.net` address. You need HTTPS for passkeys and offline start.
+- **Widgets.** Install Scriptable, then in Hangar tap **Settings → Security → iPhone widget → Copy script**. Details are in [widgets/README.md](widgets/README.md).
+
+## Security
+
+- Hangar has a single admin account.
+  - Passwords are hashed with scrypt.
+  - Sign-in is rate-limited.
+  - Session cookies are signed and HttpOnly.
+  - Optional TOTP and passkeys.
+- Restart, shutdown, the terminal and similar actions require a sign-in from the last 10 minutes.
+- The Docker socket is mounted, and `:ro` does **not** make the Docker API read-only.
+  Keep port 8080 and agent port 8765 inside your LAN or tailnet.
+  Control features stay off until you turn them on.
+- Secrets live in `.env` and `data/`. Both are git-ignored.
+
+Found a security issue? Please open a private security advisory instead of a public issue.
+
+## Development
+
+```bash
+python -m venv .venv && . .venv/bin/activate
+pip install -r requirements.txt pytest
+pytest -q
+mkdir -p /tmp/h && DEMO=1 CONFIG=/nonexistent AUTH_FILE=/tmp/h/auth.json HISTORY_DB=/tmp/h/h.db uvicorn app.main:app --reload --port 8080
+```
+
+The front end is `app/static/` (`app.js`, `style.css`) with no build step. To regenerate the icons, run `python tools/make_icons.py` (needs Pillow).
+
+## How it was made
+
+Hangar started as "I'd like my own homelab dashboard" from someone with **barely any coding experience**.
+The ideas, the testing on real hardware and the endless "no, make it nicer" came from me.
+Most of the code was written by [Claude Code](https://claude.com/claude-code): the backend, the UI, the installer
+and the tests.
+It turned into a real project much faster than I would have thought possible.
+
+## License
+
+MIT, see [LICENSE](LICENSE). xterm.js is vendored under its own MIT license (`app/static/vendor/xterm`).

@@ -1,0 +1,61 @@
+# Hangar configuration. Copy to config.yml and adapt. Changes are picked up without a restart.
+# Host names below are examples (e.g. Tailscale MagicDNS names or LAN IPs).
+title: Hangar
+poll_interval: 10          # seconds between two polls
+
+# Sign-in: the account is created on first visit. Optional authenticator app (TOTP) and passkeys
+# (passkeys need HTTPS with a hostname, e.g. via "tailscale serve").
+auth:
+  enabled: true
+
+# Control features - all off by default. On top of that every host has to opt in:
+# the local host with "actions: [containers, power]", an agent with AGENT_ACTIONS=containers,power in its .env.
+features:
+  container_actions: false # start / stop / restart containers
+  wol: false               # Wake-on-LAN; the MAC is detected with one click (needs network_mode: host)
+  power_actions: false     # restart / shut down hosts, Proxmox nodes and VMs
+  terminal: false          # SSH terminal in the browser; add "ssh: { user: <name> }" to a host
+  smart_tests: false       # start SMART self-tests (needs Hangar sensors, see below)
+  fan_control: false       # edit fan curves (needs Hangar sensors with ALLOW_FANS=1)
+
+# Push notifications when something breaks (and when it is fine again). Optional.
+# alerts:
+#   ntfy: https://ntfy.sh/pick-a-long-secret-topic   # subscribe to the same topic in the ntfy app
+#   webhook: https://example.com/hook                # optional JSON POST (Discord, Gotify, Home Assistant ...)
+#   lang: en                                         # de | en
+#   delay_seconds: 10                                # a problem has to last this long
+#   disk_percent: 80                                 # host disks and Proxmox storage
+#   temp_c: 70
+#   ram_percent: 80
+#   ram_minutes: 5                                   # ... for this long
+#   cpu_percent: 90
+#   cpu_minutes: 10
+#   node_temp_c: 80                                  # Proxmox CPU (needs Hangar sensors)
+#   disk_temp_c: 55                                  # disks (NVMe: +15)
+#   ignore: [some-container]
+
+# Machines. "local: true" = the machine Hangar itself runs on (no agent needed).
+# Every other machine runs the agent (docker-compose.agent.yml) and is reached via its URL.
+hosts:
+  - name: pi
+    local: true
+    # actions: [containers, power]
+    # ssh: { user: pi }               # terminal: user on this host (host defaults to 127.0.0.1)
+  - name: media-vm
+    agent: http://media-vm:8765
+    # ssh: { user: me, host: 192.168.1.20 }
+
+# Proxmox via API token (read-only role PVEAuditor is enough; power buttons set up their own role).
+# proxmox:
+#   url: https://proxmox:8006
+#   token_id: hangar@pve!hangar
+#   token_secret: ${PVE_TOKEN_SECRET}  # from .env
+#   verify_ssl: false                  # Proxmox uses a self-signed certificate by default
+#   ssh: { user: root, host: 192.168.1.5 }
+#   sensors: http://192.168.1.5:8766   # temperatures, fans, SMART: install sensors/ on the Proxmox host
+
+# Service tiles with link + reachability check.
+services:
+  - { name: Home Assistant, url: http://pi:8123,       group: Smart Home }
+  - { name: Pi-hole,        url: http://pi/admin,      group: Network }
+  - { name: Jellyfin,       url: http://media-vm:8096, group: Media }

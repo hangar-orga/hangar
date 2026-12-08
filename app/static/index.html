@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Hangar</title>
+  <script>
+    // Theme, Akzent und Sprache vor dem ersten Zeichnen setzen (kein Aufblitzen)
+    (function () {
+      var r = document.documentElement, ls = window.localStorage;
+      var th = ls.getItem("theme"), ac = ls.getItem("accent"), lang = ls.getItem("lang");
+      if (th && th !== "auto") r.setAttribute("data-theme", th);
+      r.setAttribute("data-accent", ac || "blue");
+      r.lang = lang || ((navigator.language || "de").slice(0, 2) === "de" ? "de" : "en");
+    })();
+  </script>
+  <!-- Web-App: Icon auf dem Homebildschirm, Vollbild ohne Safari-Leisten -->
+  <link rel="manifest" href="/static/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/icons/favicon-32.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Hangar">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#111214" id="theme-color">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="stylesheet" href="/static/style.css?v=0.2.0">
+</head>
+<body>
+  <header class="appbar">
+    <div class="appbar-inner">
+      <a class="brand" href="#/">
+        <span class="logo" id="logo"></span>
+        <div><h1 id="title">Hangar</h1><p class="muted" id="updated"></p></div>
+      </a>
+      <div class="bar-right">
+        <div class="summary" id="summary"></div>
+        <button type="button" class="icon-btn" id="refresh-btn"></button>
+        <button type="button" class="icon-btn" id="open-settings"></button>
+      </div>
+      <div class="navrow">
+        <nav class="tabs seg" id="tabs"></nav>
+        <label class="jump"><span class="sr" id="jump-label"></span><select id="jump"></select></label>
+      </div>
+    </div>
+  </header>
+  <div id="errors" class="errors" hidden></div>
+  <main>
+    <div id="overview">
+      <section><h2 class="section-title" id="h-totals"></h2><div id="totals"></div></section>
+      <section><div id="top" class="top-wrap"></div></section>
+      <section>
+        <div class="section-head"><h2 id="h-hosts"></h2><div class="seg" id="host-view" role="group"></div></div>
+        <div id="hosts" class="grid"></div>
+      </section>
+    </div>
+    <div id="services-page" hidden></div>
+    <div id="detail" hidden></div>
+    <div id="term-page" class="term-page" hidden></div>
+  </main>
+  <div id="tip" class="tip" hidden></div>
+  <div id="auth" class="auth" hidden></div>
+
+  <dialog class="sheet" id="settings">
+    <div class="sheet-head"><h2 id="settings-title"></h2>
+      <button type="button" class="icon-btn" id="close-settings"></button></div>
+    <div class="sheet-body" id="settings-body"></div>
+  </dialog>
+
+  <script src="/static/app.js?v=0.2.0"></script>
+  <script src="/static/sensors.js?v=0.2.0"></script>
+  <script src="/static/setup.js?v=0.2.0"></script>
+</body>
+</html>
