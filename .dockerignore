@@ -1,0 +1,12 @@
+.git
+.github
+.env
+.env.*
+config.yml
+data
+docs
+tests
+tools
+widgets
+**/__pycache__
+**/.DS_Store

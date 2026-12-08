@@ -1,0 +1,526 @@
+"""Anmeldung für das Dashboard.
+
+- ein Konto (Admin), angelegt beim ersten Aufruf
+- Passwort (scrypt), optional zweiter Faktor per TOTP (Google Authenticator, Authy, 1Password …)
+- Passkeys (Face ID / Touch ID / Sicherheitsschlüssel), nur über HTTPS mit Hostnamen
+- Sitzung als signiertes Cookie, Sperre nach Fehlversuchen
+- eigenes Token für Widgets (nur Lesezugriff auf /api/widget)
+
+Gespeichert wird alles in AUTH_FILE (Standard /data/auth.json, Rechte 600), nur Hashes und öffentliche Schlüssel.
+"""
+import base64
+import hashlib
+import hmac
+import ipaddress
+import json
+import logging
+import os
+import secrets
+import struct
+import threading
+import time
+from urllib.parse import quote, urlparse
+
+from fastapi import APIRouter, HTTPException, Request, Response
+from pydantic import BaseModel
+
+log = logging.getLogger("dashboard.auth")
+
+AUTH_FILE = os.environ.get("AUTH_FILE", "/data/auth.json")
+COOKIE = "hd_session"
+ELEV_COOKIE = "hd_elev"   # frische Anmeldung für heikle Aktionen (Neustart, Terminal …)
+ELEV_SECONDS = 600
+SESSION_SECONDS = 30 * 86400
+MAX_FAILS, LOCK_SECONDS = 5, 300
+GLOBAL_MAX_FAILS = 20  # zusätzlich über alle Absender zusammen (Absender-Adresse kann hinter Proxys gleich oder gefälscht sein)
+ISSUER = "Hangar"
+
+
+def _b64(b):
+    return base64.urlsafe_b64encode(b).rstrip(b"=").decode()
+
+
+def _unb64(s):
+    return base64.urlsafe_b64decode(s + "=" * (-len(s) % 4))
+
+
+# ---------------------------------------------------------------- Passwort
+PBKDF2_ROUNDS = 600_000
+
+
+def hash_password(pw):
+    salt = os.urandom(16)
+    if hasattr(hashlib, "scrypt"):
+        h = hashlib.scrypt(pw.encode(), salt=salt, n=2 ** 14, r=8, p=1, dklen=32)
+        return f"scrypt$16384$8$1${_b64(salt)}${_b64(h)}"
+    # Rückfall, falls Python ohne scrypt gebaut ist (z. B. macOS-System-Python)
+    h = hashlib.pbkdf2_hmac("sha256", pw.encode(), salt, PBKDF2_ROUNDS)
+    return f"pbkdf2$sha256${PBKDF2_ROUNDS}${_b64(salt)}${_b64(h)}"
+
+
+def check_password(pw, stored):
+    try:
+        parts = stored.split("$")
+        if parts[0] == "scrypt":
+            _, n, r, p, salt, h = parts
+            calc = hashlib.scrypt(pw.encode(), salt=_unb64(salt), n=int(n), r=int(r), p=int(p), dklen=32)
+        elif parts[0] == "pbkdf2":
+            _, algo, rounds, salt, h = parts
+            calc = hashlib.pbkdf2_hmac(algo, pw.encode(), _unb64(salt), int(rounds))
+        else:
+            return False
+        return hmac.compare_digest(calc, _unb64(h))
+    except (ValueError, TypeError, AttributeError):
+        return False
+
+
+# ---------------------------------------------------------------- TOTP (RFC 6238)
+def totp_new_secret():
+    return base64.b32encode(os.urandom(20)).decode().rstrip("=")
+
+
+def _hotp(secret, counter):
+    key = base64.b32decode(secret + "=" * (-len(secret) % 8), casefold=True)
+    digest = hmac.new(key, struct.pack(">Q", counter), hashlib.sha1).digest()
+    o = digest[-1] & 0x0F
+    return f"{(struct.unpack('>I', digest[o:o + 4])[0] & 0x7FFFFFFF) % 1_000_000:06d}"
+
+
+def totp_check(secret, code, last_counter=-1):
+    """Gibt den benutzten Zähler zurück (gegen doppelte Verwendung) oder None. Erlaubt ±30 s."""
+    code = "".join(ch for ch in str(code) if ch.isdigit())
+    if len(code) != 6:
+        return None
+    now = int(time.time() // 30)
+    for c in (now - 1, now, now + 1):
+        if c > last_counter and hmac.compare_digest(_hotp(secret, c), code):
+            return c
+    return None
+
+
+def totp_uri(secret, user):
+    return (f"otpauth://totp/{quote(ISSUER)}:{quote(user)}?secret={secret}"
+            f"&issuer={quote(ISSUER)}&algorithm=SHA1&digits=6&period=30")
+
+
+# ---------------------------------------------------------------- Speicher
+class AuthStore:
+    def __init__(self, path=AUTH_FILE):
+        self.path = path
+        self.lock = threading.Lock()
+        self.data = {}
+        self.load()
+
+    def load(self):
+        try:
+            with open(self.path) as f:
+                self.data = json.load(f)
+        except FileNotFoundError:
+            self.data = {}
+        changed = False
+        for key, gen in (("secret", lambda: secrets.token_hex(32)), ("widget_token", lambda: secrets.token_urlsafe(24))):
+            if not self.data.get(key):
+                self.data[key] = gen()
+                changed = True
+        self.data.setdefault("user", None)
+        if changed:
+            self.save()
+
+    def save(self):
+        os.makedirs(os.path.dirname(self.path) or ".", exist_ok=True)
+        tmp = self.path + ".tmp"
+        with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
+            json.dump(self.data, f, indent=1)
+        os.replace(tmp, self.path)
+
+    @property
+    def user(self):
+        return self.data.get("user")
+
+    # Sitzungs-Cookie: <payload>.<hmac>; "v" wird bei Passwortwechsel/„überall abmelden" erhöht
+    def make_session(self):
+        payload = _b64(json.dumps({"u": self.user["name"], "v": self.user.get("sv", 0),
+                                   "exp": int(time.time()) + SESSION_SECONDS}).encode())
+        sig = _b64(hmac.new(self.data["secret"].encode(), payload.encode(), hashlib.sha256).digest())
+        return f"{payload}.{sig}"
+
+    def _sign(self, payload):
+        return _b64(hmac.new(self.data["secret"].encode(), payload.encode(), hashlib.sha256).digest())
+
+    def make_elev(self):
+        payload = _b64(json.dumps({"e": self.user["name"], "v": self.user.get("sv", 0),
+                                   "exp": int(time.time()) + ELEV_SECONDS}).encode())
+        return f"{payload}.{self._sign('elev:' + payload)}"
+
+    def elev_until(self, token):
+        """Bis wann die frische Anmeldung gilt (Unix-Zeit) oder 0."""
+        if not token or not self.user or "." not in token:
+            return 0
+        payload, sig = token.rsplit(".", 1)
+        if not hmac.compare_digest(sig, self._sign("elev:" + payload)):
+            return 0
+        try:
+            p = json.loads(_unb64(payload))
+        except ValueError:
+            return 0
+        ok = p.get("e") == self.user["name"] and p.get("v") == self.user.get("sv", 0) and p.get("exp", 0) > time.time()
+        return p["exp"] if ok else 0
+
+    def check_session(self, token):
+        if not token or not self.user or "." not in token:
+            return False
+        payload, sig = token.rsplit(".", 1)
+        good = _b64(hmac.new(self.data["secret"].encode(), payload.encode(), hashlib.sha256).digest())
+        if not hmac.compare_digest(sig, good):
+            return False
+        try:
+            p = json.loads(_unb64(payload))
+        except ValueError:
+            return False
+        return p.get("u") == self.user["name"] and p.get("v") == self.user.get("sv", 0) and p.get("exp", 0) > time.time()
+
+
+# ---------------------------------------------------------------- Hilfen für Anfragen
+_fails = {}  # Absender -> (Anzahl, gesperrt bis); "*" = alle zusammen
+
+
+def _client(request):
+    ip = request.client.host if request.client else "?"
+    try:  # hinter tailscale serve / Docker: echten Absender aus X-Forwarded-For nehmen
+        if ipaddress.ip_address(ip).is_private or ipaddress.ip_address(ip).is_loopback:
+            fwd = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+            return fwd or ip
+    except ValueError:
+        pass
+    return ip
+
+
+def _check_lock(request):
+    now = time.time()
+    for key in (_client(request), "*"):
+        n, until = _fails.get(key, (0, 0))
+        if until > now:
+            raise HTTPException(429, f"Zu viele Fehlversuche. Bitte in {int(until - now) + 1} s erneut versuchen.")
+
+
+LOCKOUTS = []  # Absender, die gerade gesperrt wurden (holt sich die Benachrichtigung ab)
+
+
+def _fail(request):
+    ip = _client(request)
+    for key, limit in ((ip, MAX_FAILS), ("*", GLOBAL_MAX_FAILS)):
+        n, until = _fails.get(key, (0, 0))
+        if until and until < time.time():
+            n = 0  # Sperre abgelaufen: neu zählen
+        n += 1
+        if n == limit:
+            LOCKOUTS.append(ip)
+            del LOCKOUTS[:-5]
+        _fails[key] = (n, time.time() + LOCK_SECONDS if n >= limit else 0)
+    log.warning("Fehlgeschlagene Anmeldung von %s (%d)", ip, _fails[ip][0])
+
+
+def _ok(request):
+    _fails.pop(_client(request), None)
+
+
+def _https_origin(request):
+    """Für Passkeys und Secure-Cookies: https-Origin mit Hostnamen (keine IP-Adresse)."""
+    origin = request.headers.get("origin") or ""
+    u = urlparse(origin)
+    host = (request.headers.get("host") or "").split(":")[0]
+    if u.scheme != "https" or not u.hostname or u.hostname != host:
+        return None
+    try:
+        ipaddress.ip_address(u.hostname)
+        return None
+    except ValueError:
+        return origin
+
+
+def _is_https(request):
+    return (request.headers.get("x-forwarded-proto") == "https" or request.url.scheme == "https"
+            or (request.headers.get("origin") or "").startswith("https://"))
+
+
+# ---------------------------------------------------------------- API
+class Creds(BaseModel):
+    username: str = ""
+    password: str = ""
+    code: str = ""
+
+
+class PwChange(BaseModel):
+    old: str
+    new: str
+
+
+class Code(BaseModel):
+    code: str = ""
+    password: str = ""
+
+
+class Flow(BaseModel):
+    flow: str
+    credential: dict
+    name: str = ""
+
+
+def require_elevated(store, request, enabled):
+    """Heikle Aktionen: nur mit frischer Anmeldung (403 + elevate=True sagt der Oberfläche, dass sie nachfragen soll)."""
+    if not enabled():
+        return
+    if not store.elev_until(request.cookies.get(ELEV_COOKIE)):
+        raise HTTPException(403, detail={"elevate": True, "message": "Bitte zur Bestätigung erneut anmelden."})
+
+
+def make_router(store: AuthStore, enabled):
+    """enabled(): ob die Anmeldung laut config.yml aktiv ist."""
+    r = APIRouter(prefix="/api/auth")
+    challenges = {}  # flow-id -> (challenge, ablauf, rp_id, origin)
+
+    def session_ok(request):
+        return store.check_session(request.cookies.get(COOKIE))
+
+    def need_login(request):
+        if not session_ok(request):
+            raise HTTPException(401, "nicht angemeldet")
+
+    def login_response(request, response):
+        _ok(request)
+        response.set_cookie(COOKIE, store.make_session(), max_age=SESSION_SECONDS, httponly=True,
+                            samesite="strict", secure=_is_https(request), path="/")
+        # jede frische Anmeldung (Passwort+Code oder Passkey) gilt 10 min als "bestätigt"
+        response.set_cookie(ELEV_COOKIE, store.make_elev(), max_age=ELEV_SECONDS, httponly=True,
+                            samesite="strict", secure=_is_https(request), path="/")
+        return {"ok": True, "elevated_until": int(time.time()) + ELEV_SECONDS}
+
+    @r.get("/state")
+    def state(request: Request):
+        u = store.user
+        logged = bool(u) and session_ok(request)
+        return {
+            "enabled": enabled(),
+            "setup_needed": enabled() and not u,
+            "logged_in": logged or not enabled(),
+            "user": u["name"] if u and logged else None,
+            "totp": bool(u and u.get("totp")) if logged else None,
+            "passkeys": [{"id": k["id"], "name": k.get("name", ""), "created": k.get("created")}
+                         for k in (u or {}).get("passkeys", [])] if logged else None,
+            "passkey_possible": _https_origin(request) is not None or (
+                (request.headers.get("host") or "").split(":")[0].endswith(".ts.net") and _is_https(request)),
+            "has_passkeys": bool(u and u.get("passkeys")),
+            "widget_token": store.data["widget_token"] if logged else None,
+            "elevated_until": store.elev_until(request.cookies.get(ELEV_COOKIE)) if logged else 0,
+        }
+
+    @r.post("/setup")
+    def setup(body: Creds, request: Request, response: Response):
+        with store.lock:
+            if store.user:
+                raise HTTPException(409, "Es gibt schon ein Konto.")
+            if len(body.username.strip()) < 2 or len(body.password) < 10:
+                raise HTTPException(400, "Benutzername mind. 2 Zeichen, Passwort mind. 10 Zeichen.")
+            store.data["user"] = {"name": body.username.strip(), "pw": hash_password(body.password),
+                                  "totp": None, "totp_last": -1, "passkeys": [], "sv": 0}
+            store.save()
+        log.info("Konto %s angelegt", body.username.strip())
+        return login_response(request, response)
+
+    @r.post("/login")
+    def login(body: Creds, request: Request, response: Response):
+        _check_lock(request)
+        u = store.user
+        if not u or body.username.strip().lower() != u["name"].lower() or not check_password(body.password, u["pw"]):
+            _fail(request)
+            raise HTTPException(401, "Benutzername oder Passwort falsch.")
+        if u.get("totp"):
+            if not body.code:
+                return {"ok": False, "need_totp": True}
+            with store.lock:
+                used = totp_check(u["totp"], body.code, u.get("totp_last", -1))
+                if used is None:
+                    _fail(request)
+                    raise HTTPException(401, "Code falsch oder abgelaufen.")
+                u["totp_last"] = used
+                store.save()
+        return login_response(request, response)
+
+    @r.post("/logout")
+    def logout(response: Response):
+        response.delete_cookie(COOKIE, path="/")
+        response.delete_cookie(ELEV_COOKIE, path="/")
+        return {"ok": True}
+
+    @r.post("/logout-all")
+    def logout_all(request: Request, response: Response):
+        need_login(request)
+        with store.lock:
+            store.user["sv"] = store.user.get("sv", 0) + 1
+            store.save()
+        response.delete_cookie(COOKIE, path="/")
+        return {"ok": True}
+
+    @r.post("/password")
+    def change_password(body: PwChange, request: Request, response: Response):
+        need_login(request)
+        _check_lock(request)
+        if not check_password(body.old, store.user["pw"]):
+            _fail(request)
+            raise HTTPException(401, "Bisheriges Passwort falsch.")
+        if len(body.new) < 10:
+            raise HTTPException(400, "Neues Passwort: mind. 10 Zeichen.")
+        with store.lock:
+            store.user["pw"] = hash_password(body.new)
+            store.user["sv"] = store.user.get("sv", 0) + 1  # andere Geräte abmelden
+            store.save()
+        return login_response(request, response)
+
+    # --- TOTP
+    @r.post("/totp/begin")
+    def totp_begin(request: Request):
+        need_login(request)
+        secret = totp_new_secret()
+        uri = totp_uri(secret, store.user["name"])
+        flow = secrets.token_urlsafe(16)
+        challenges[flow] = (secret, time.time() + 600, None, None)
+        try:
+            import segno
+            qr = segno.make(uri, error="m").svg_inline(scale=5, dark="#000", light="#fff", border=2)
+        except ImportError:
+            qr = None
+        return {"flow": flow, "secret": secret, "uri": uri, "qr_svg": qr}
+
+    @r.post("/totp/enable")
+    def totp_enable(body: Code, request: Request, flow: str = ""):
+        need_login(request)
+        item = challenges.pop(flow, None)
+        if not item or item[1] < time.time():
+            raise HTTPException(400, "Einrichtung abgelaufen, bitte neu starten.")
+        used = totp_check(item[0], body.code)
+        if used is None:
+            challenges[flow] = item  # nochmal versuchen lassen
+            raise HTTPException(400, "Code stimmt nicht. Uhrzeit am Handy prüfen und neuen Code eingeben.")
+        with store.lock:
+            store.user["totp"], store.user["totp_last"] = item[0], used
+            store.save()
+        return {"ok": True}
+
+    @r.post("/totp/disable")
+    def totp_disable(body: Code, request: Request):
+        need_login(request)
+        _check_lock(request)
+        if not check_password(body.password, store.user["pw"]):
+            _fail(request)
+            raise HTTPException(401, "Passwort falsch.")
+        with store.lock:
+            store.user["totp"] = None
+            store.save()
+        return {"ok": True}
+
+    # --- Widget-Token
+    @r.post("/widget-token")
+    def new_widget_token(request: Request):
+        need_login(request)
+        with store.lock:
+            store.data["widget_token"] = secrets.token_urlsafe(24)
+            store.save()
+        return {"widget_token": store.data["widget_token"]}
+
+    # --- Passkeys (WebAuthn)
+    def rp(request):
+        origin = _https_origin(request)
+        if not origin:
+            raise HTTPException(400, "Passkeys gehen nur über HTTPS mit Hostnamen (z. B. https://<name>.ts.net).")
+        return urlparse(origin).hostname, origin
+
+    def remember(challenge, rp_id, origin):
+        now = time.time()
+        for k in [k for k, v in challenges.items() if v[1] < now]:
+            del challenges[k]
+        flow = secrets.token_urlsafe(16)
+        challenges[flow] = (challenge, now + 300, rp_id, origin)
+        return flow
+
+    @r.post("/passkey/register/begin")
+    def pk_reg_begin(request: Request):
+        need_login(request)
+        from webauthn import generate_registration_options, options_to_json
+        from webauthn.helpers.structs import (AuthenticatorSelectionCriteria, PublicKeyCredentialDescriptor,
+                                              ResidentKeyRequirement, UserVerificationRequirement)
+        rp_id, origin = rp(request)
+        u = store.user
+        u.setdefault("handle", _b64(os.urandom(16)))
+        opts = generate_registration_options(
+            rp_id=rp_id, rp_name=ISSUER, user_name=u["name"], user_id=_unb64(u["handle"]),
+            authenticator_selection=AuthenticatorSelectionCriteria(
+                resident_key=ResidentKeyRequirement.REQUIRED, user_verification=UserVerificationRequirement.REQUIRED),
+            exclude_credentials=[PublicKeyCredentialDescriptor(id=_unb64(k["id"])) for k in u.get("passkeys", [])])
+        return {"flow": remember(opts.challenge, rp_id, origin), "options": json.loads(options_to_json(opts))}
+
+    @r.post("/passkey/register/finish")
+    def pk_reg_finish(body: Flow, request: Request):
+        need_login(request)
+        from webauthn import verify_registration_response
+        item = challenges.pop(body.flow, None)
+        if not item or item[1] < time.time():
+            raise HTTPException(400, "Abgelaufen, bitte nochmal.")
+        try:
+            v = verify_registration_response(credential=body.credential, expected_challenge=item[0],
+                                             expected_rp_id=item[2], expected_origin=item[3],
+                                             require_user_verification=True)
+        except Exception as e:
+            raise HTTPException(400, f"Passkey nicht akzeptiert: {e}")
+        with store.lock:
+            store.user.setdefault("passkeys", []).append({
+                "id": _b64(v.credential_id), "key": _b64(v.credential_public_key), "count": v.sign_count,
+                "name": (body.name or "Passkey")[:60], "created": int(time.time()), "rp": item[2]})
+            store.save()
+        return {"ok": True}
+
+    @r.post("/passkey/login/begin")
+    def pk_login_begin(request: Request):
+        _check_lock(request)
+        from webauthn import generate_authentication_options, options_to_json
+        from webauthn.helpers.structs import UserVerificationRequirement
+        rp_id, origin = rp(request)
+        if not store.user:
+            raise HTTPException(400, "Noch kein Konto.")
+        opts = generate_authentication_options(rp_id=rp_id, user_verification=UserVerificationRequirement.REQUIRED)
+        return {"flow": remember(opts.challenge, rp_id, origin), "options": json.loads(options_to_json(opts))}
+
+    @r.post("/passkey/login/finish")
+    def pk_login_finish(body: Flow, request: Request, response: Response):
+        _check_lock(request)
+        from webauthn import verify_authentication_response
+        item = challenges.pop(body.flow, None)
+        if not item or item[1] < time.time():
+            raise HTTPException(400, "Abgelaufen, bitte nochmal.")
+        key = next((k for k in (store.user or {}).get("passkeys", []) if k["id"] == body.credential.get("id")), None)
+        if not key:
+            _fail(request)
+            raise HTTPException(401, "Unbekannter Passkey.")
+        try:
+            v = verify_authentication_response(credential=body.credential, expected_challenge=item[0],
+                                               expected_rp_id=item[2], expected_origin=item[3],
+                                               credential_public_key=_unb64(key["key"]),
+                                               credential_current_sign_count=key.get("count", 0),
+                                               require_user_verification=True)
+        except Exception as e:
+            _fail(request)
+            raise HTTPException(401, f"Passkey abgelehnt: {e}")
+        with store.lock:
+            key["count"] = v.new_sign_count
+            key["used"] = int(time.time())
+            store.save()
+        return login_response(request, response)
+
+    @r.delete("/passkey/{pk_id}")
+    def pk_delete(pk_id: str, request: Request):
+        need_login(request)
+        with store.lock:
+            store.user["passkeys"] = [k for k in store.user.get("passkeys", []) if k["id"] != pk_id]
+            store.save()
+        return {"ok": True}
+
+    return r

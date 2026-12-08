@@ -1,0 +1,23 @@
+# Hangar agent for every additional host (second Pi, VM, NAS ...).
+# Start: docker compose -f docker-compose.agent.yml up -d
+services:
+  agent:
+    build: .
+    image: ${HANGAR_IMAGE:-hangar:latest}
+    container_name: hangar-agent
+    restart: unless-stopped
+    labels:
+      hangar.protect: "true"
+    pid: host                      # needed to read RAM per container
+    env_file: .env
+    environment:
+      MODE: agent
+      # Allow control from the dashboard (off by default): AGENT_ACTIONS=containers,power in .env
+      AGENT_ACTIONS: ${AGENT_ACTIONS:-}
+      PORT: ${AGENT_PORT:-8765}
+    network_mode: host             # so network throughput is the host's
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/hostfs:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro

@@ -1,0 +1,10 @@
+# secrets and personal setup
+.env
+config.yml
+data/
+deploy-pi.sh
+# python / os
+__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store
