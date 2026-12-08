@@ -21,6 +21,7 @@ Tester entscheiden. English version: [ROADMAP.md](ROADMAP.md)
 - **Eigene Agent-Tokens pro Host** (siehe [SECURITY.de.md](SECURITY.de.md))
 
 ## Ideen
+- **Windows-Client** (für die nächsten Tage geplant)
 - **Geräteübersicht:** dauerhafte Ansicht der Geräte im LAN und Tailnet (die Erkennung gibt es schon im Assistenten)
 - **Dienst-Abhängigkeiten,** von Hand eingetragen, damit ein Ausfall eine Warnung schickt statt fünf
 - **GPU-Überwachung:** Auslastung, VRAM, Temperatur, Leistung (braucht jemanden mit GPU zum Testen)

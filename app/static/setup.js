@@ -81,9 +81,9 @@ Object.assign(I18N.de, {
   cap_scan_nolan: "Kein Heimnetz gefunden.", cap_error: "Prüfung fehlgeschlagen: {err}",
   cap_rwol_on: "Wake-on-LAN ist auf {nic} aktiv.", cap_rwol_off: "{nic} kann Wake-on-LAN, es ist aber aus. Einschalten: sudo ethtool -s {nic} wol g",
   cap_rwol_nosupport: "{nic} unterstützt kein Wake-on-LAN (WLAN oder virtuelle Karte?).",
-  cap_rwol_noethtool: "ethtool fehlt – Status unbekannt (sudo apt install ethtool).", cap_rwol_perm: "ethtool braucht root – Status unbekannt.",
+  cap_rwol_noethtool: "ethtool fehlt – Status unbekannt (Paket „ethtool“ installieren).", cap_rwol_perm: "ethtool braucht root – Status unbekannt.",
   cap_rsmart_ok: "SMART lesbar.", cap_rsmart_sudo: "SMART lesbar (über sudo).", cap_rsmart_noperm: "smartctl ist da, aber keine Rechte (root/sudo nötig).",
-  cap_rsmart_nodisks: "Keine Laufwerke gefunden.", cap_rsmart_missing: "smartctl fehlt (sudo apt install smartmontools).",
+  cap_rsmart_nodisks: "Keine Laufwerke gefunden.", cap_rsmart_missing: "smartctl fehlt (Paket „smartmontools“ installieren).",
   cap_rfans_ctrl: "{n} Lüfter steuerbar.", cap_rfans_read: "{n} Lüfter-Sensor(en), keine Steuerrechte.", cap_rfans_none: "Keine Lüfter-Sensoren.",
   cap_rpower_root: "Neustart/Herunterfahren möglich (root).", cap_rpower_sudo: "Neustart/Herunterfahren möglich (sudo).",
   cap_rpower_noperm: "{user} darf nicht neu starten (sudo ohne Passwort nötig).", cap_rpower_nosystemd: "Kein systemctl gefunden.",
@@ -175,9 +175,9 @@ Object.assign(I18N.en, {
   cap_scan_nolan: "No LAN found.", cap_error: "Check failed: {err}",
   cap_rwol_on: "Wake-on-LAN is on for {nic}.", cap_rwol_off: "{nic} supports Wake-on-LAN but it is off. Turn on: sudo ethtool -s {nic} wol g",
   cap_rwol_nosupport: "{nic} does not support Wake-on-LAN (Wi-Fi or virtual card?).",
-  cap_rwol_noethtool: "ethtool missing – status unknown (sudo apt install ethtool).", cap_rwol_perm: "ethtool needs root – status unknown.",
+  cap_rwol_noethtool: "ethtool missing – status unknown (install the package “ethtool”).", cap_rwol_perm: "ethtool needs root – status unknown.",
   cap_rsmart_ok: "SMART readable.", cap_rsmart_sudo: "SMART readable (via sudo).", cap_rsmart_noperm: "smartctl is there, but no permission (root/sudo needed).",
-  cap_rsmart_nodisks: "No disks found.", cap_rsmart_missing: "smartctl missing (sudo apt install smartmontools).",
+  cap_rsmart_nodisks: "No disks found.", cap_rsmart_missing: "smartctl missing (install the package “smartmontools”).",
   cap_rfans_ctrl: "{n} fan(s) controllable.", cap_rfans_read: "{n} fan sensor(s), no control permission.", cap_rfans_none: "No fan sensors.",
   cap_rpower_root: "Restart/shutdown possible (root).", cap_rpower_sudo: "Restart/shutdown possible (sudo).",
   cap_rpower_noperm: "{user} may not restart (passwordless sudo needed).", cap_rpower_nosystemd: "No systemctl found.",
@@ -321,9 +321,10 @@ function step2() {
   const F = WZ.st.features || {}, locked = new Set(WZ.st.features_locked || []);
   const unavailable = { container_actions: C.docker?.state === "off", wol: C.wol?.state === "off" };
   const feat = (k) => {
-    const dis = locked.has(k) || unavailable[k];
-    const note = locked.has(k) ? t("wzLocked") : unavailable[k] ? t("wzNotHere") : "";
-    return `<label class="wz-toggle ${dis ? "dis" : ""}"><input type="checkbox" name="${k}" ${F[k] && !unavailable[k] ? "checked" : ""} ${dis ? "disabled" : ""}>
+    if (unavailable[k]) return "";     // was das System nicht kann, nicht anzeigen (die Prüfliste oben erklärt warum)
+    const dis = locked.has(k);
+    const note = locked.has(k) ? t("wzLocked") : "";
+    return `<label class="wz-toggle ${dis ? "dis" : ""}"><input type="checkbox" name="${k}" ${F[k] ? "checked" : ""} ${dis ? "disabled" : ""}>
       <span class="sw" aria-hidden="true"></span><span><b>${t("f_" + k)}</b>${note ? ` <small class="muted">(${note})</small>` : ""}
       ${t("f_" + k + "_hint") !== "f_" + k + "_hint" ? `<small class="muted d">${t("f_" + k + "_hint")}</small>` : ""}</span></label>`;
   };

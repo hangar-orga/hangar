@@ -1,10 +1,26 @@
 <p align="center"><img src="docs/logo.png" width="96" alt="Hangar logo"></p>
 <h1 align="center">Hangar</h1>
 <p align="center"><b>Your homelab, parked in one place.</b><br>
-A small, self-hosted dashboard for Raspberry Pis, Proxmox and Docker, built for the iPhone first.</p>
-<p align="center"><a href="README.de.md">Deutsch</a> · <a href="#quick-start">Quick start</a> · <a href="#features">Features</a> · <a href="#security">Security</a> · <a href="#how-it-was-made">How it was made</a></p>
+The self-hosted control centre for your homelab: watch, get alerted and act, without five tools side by side.</p>
+<p align="center"><a href="README.de.md">Deutsch</a> · <a href="#why-hangar">Why Hangar</a> · <a href="#quick-start">Quick start</a> · <a href="#features">Features</a> · <a href="#security">Security</a> · <a href="#how-it-was-made">How it was made</a></p>
 
 ![Overview](docs/overview.png)
+
+## Why Hangar
+
+I was looking for a dashboard and control centre that fits my homelab. After working through Open Pi, Beszel and other
+tools, I noticed that many of their features are really good, but not a single one met all my requirements.
+
+You end up with one service for monitoring, a second for uptime, a third for notifications, and even more to control
+things. At some point you lose track. So I built Hangar.
+
+**With Hangar everything is in one place:**
+
+| 👀 Watch | 🔔 Get alerted | 🎛️ Act | 🧩 Only what you need |
+|---|---|---|---|
+| Machines, containers, VMs, services, disks and temperatures | A message on your phone when something goes down or fills up | Start and stop containers, machines and VMs, Wake-on-LAN, terminal | Control starts switched off, unused things disappear |
+
+Specialised tools can do more in their own field. Hangar wants to be the one place you check and act from day to day.
 
 > **Alpha.** Hangar runs 24/7 in one homelab and works well there, but it hasn't seen many other setups yet.
 > Bug reports are very welcome.
@@ -12,7 +28,8 @@ A small, self-hosted dashboard for Raspberry Pis, Proxmox and Docker, built for 
 ## Features
 
 - **Set up in minutes.** One install script, then a setup assistant in the browser: account, self-test, devices from
-  Tailscale or a network scan, notifications. Whatever a machine can't do is greyed out instead of throwing errors.
+  Tailscale or a network scan, notifications. Whatever a machine can't do is hidden.
+- **Pick your features.** Switch off what you don't need in the settings.
 - **Devices without an agent.** Ping status, Wake-on-LAN, terminal and restart over SSH, for anything with an IP.
 - **Everything at a glance.** CPU, RAM, disks, temperature, power estimate, network, uptime, containers, Proxmox nodes, VMs and LXCs.
 - **History** for up to 30 days, with charts for every machine (stored in SQLite).
@@ -44,15 +61,28 @@ A small, self-hosted dashboard for Raspberry Pis, Proxmox and Docker, built for 
 
 ## How it works
 
-There is one image with two modes:
+There is one image with three modes:
 
 | Mode | Where | What |
 |---|---|---|
 | `dashboard` | one always-on machine (e.g. a Pi) | Web UI. Polls everything every few seconds and reads its own host directly. |
 | `agent` | every other Linux host (VMs, more Pis, NAS) | Serves only `/agent/stats` on port 8765 over HTTPS. Protected by a shared token. |
+| `helper` | next to dashboard and agent | The only part with the Docker socket, no network, fixed list of allowed requests. |
 
 Proxmox needs no agent, because Hangar talks to its API. Hangar is designed for a private network such as your LAN or
 [Tailscale](https://tailscale.com). Don't expose it to the internet.
+
+## Supported systems
+
+Hangar runs in Docker on 64-bit Linux (arm64 / x86-64).
+
+| System | State |
+|---|---|
+| Raspberry Pi OS, Debian | in daily use |
+| Ubuntu Server, Fedora, openSUSE, Alpine | installer dry run and package names checked, full install not tested yet |
+| Arch and derivatives | installer path only simulated |
+
+Restart / shut down needs systemd (not available on Alpine; the buttons are hidden there). Reports from other systems are welcome.
 
 ## Quick start
 

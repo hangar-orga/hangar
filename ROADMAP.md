@@ -20,6 +20,7 @@ German version: [ROADMAP.de.md](ROADMAP.de.md)
 - **Per-host agent tokens** (see [SECURITY.md](SECURITY.md))
 
 ## Ideas
+- **Windows client** (planned for the coming days)
 - **Device overview:** permanent view of the devices found in the LAN and tailnet (discovery already exists in the assistant)
 - **Service dependencies,** entered by hand, so one outage sends one warning instead of five
 - **GPU monitoring:** load, VRAM, temperature, power (needs someone with a GPU to test)

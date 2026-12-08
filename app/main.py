@@ -283,6 +283,14 @@ class State:
                              "devices": devices, "setup": setup_info(self.cfg),
                              "power": {"wol_enabled": True, "actions_enabled": True, "smart_tests": True, "fan_control": True, "pve": {"node": True, "vm": True},
                                        "wol": {k: {"mac": v["mac"], "ip": v.get("ip")} for k, v in (power.load_settings().get("wol") or {}).items()}}}
+            mods = self.cfg.get("modules") or {}
+            self.snapshot["modules"] = mods
+            for feat, key in (("wol", "wol_enabled"), ("power_actions", "actions_enabled")):
+                if mods.get(feat) is False:
+                    self.snapshot["power"][key] = False
+            if mods.get("container_actions") is False:
+                for h in self.snapshot["hosts"]:
+                    h["actions"] = [a for a in h.get("actions", []) if a != "containers"]
             return
 
         errors = []
@@ -320,7 +328,8 @@ class State:
         devices = [device_snapshot(self.cfg, d, r) for d, r in zip(devs_cfg, dev_res)]
         self.snapshot = {"title": self.cfg.get("title", "Hangar"), "hosts": hosts, "proxmox": proxmox,
                          "services": svc_res, "errors": errors, "updated": time.time(), "devices": devices,
-                         "setup": setup_info(self.cfg), "power": await self.power_info(proxmox)}
+                         "setup": setup_info(self.cfg), "power": await self.power_info(proxmox),
+                         "modules": self.cfg.get("modules") or {}}
 
     async def add_sensors(self, nodes, errors):
         """Temperaturen, Lüfter und SMART vom Sensor-Dienst auf dem Proxmox-Host."""
@@ -555,6 +564,7 @@ if MODE == "dashboard":
         return (cfg.get("auth") or {}).get("enabled", True) is not False
 
     app.include_router(make_router(auth_store, auth_enabled))
+    state.reload = lambda: setattr(state, "cfg", load_config())
     app.include_router(setup.make_router(state, auth_store, auth_enabled, lambda: AGENT_TOKEN))
 
     PUBLIC_PATHS = {"/", "/sw.js", "/favicon.ico", "/apple-touch-icon.png", "/apple-touch-icon-precomposed.png"}
@@ -845,7 +855,7 @@ if MODE == "dashboard":
         return out
 
     def terminal_target(mid):
-        if not _feats().get("terminal") and not DEMO:
+        if not _feats().get("terminal") and not (DEMO and _feats().get("terminal") is not False):
             raise HTTPException(403, "Terminal ist in config.yml aus (features.terminal).")
         tg = next((x for x in terminal_targets() if x["machine"] == mid), None)
         if not tg:
@@ -867,7 +877,7 @@ if MODE == "dashboard":
 
     @app.get("/api/terminal/info")
     def terminal_info():
-        enabled = bool(_feats().get("terminal")) or DEMO
+        enabled = bool(_feats().get("terminal")) or (DEMO and _feats().get("terminal") is not False)
         known = terminal._known() if enabled else {}
         return {"enabled": enabled, "pubkey": terminal.public_key() if enabled else None,
                 "targets": [{**{k: v for k, v in tg.items()}, "known": f"{tg['host']}:{tg['port']}" in known}

@@ -16,7 +16,15 @@ if [ "$1" = "--remove" ]; then
   echo "removed"; exit 0
 fi
 
-command -v smartctl >/dev/null || { apt-get update && apt-get install -y smartmontools; }
+if ! command -v smartctl >/dev/null; then
+  if command -v apt-get >/dev/null; then apt-get update && apt-get install -y smartmontools
+  elif command -v dnf >/dev/null; then dnf install -y smartmontools
+  elif command -v pacman >/dev/null; then pacman -S --needed --noconfirm smartmontools
+  elif command -v zypper >/dev/null; then zypper --non-interactive install smartmontools
+  else echo "please install smartmontools (disk values stay empty without it)"
+  fi
+fi
+command -v systemctl >/dev/null || { echo "Hangar sensors needs systemd"; exit 1; }
 mkdir -p "$DIR"
 install -m 755 "$(dirname "$0")/hangar_sensors.py" "$DIR/hangar_sensors.py"
 

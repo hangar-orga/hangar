@@ -138,6 +138,8 @@
 /* ---------------------------------------------------------------- Grundlayout */
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
+/* "hidden" gewinnt immer: sonst belegt z. B. der versteckte Anmeldebildschirm (display: grid) eine leere Seite */
+[hidden] { display: none !important; }
 body { margin: 0; background: var(--bg); color: var(--text-primary);
   background-image: radial-gradient(1200px 500px at 10% -10%, var(--bg-glow), transparent 70%);
   background-attachment: fixed;

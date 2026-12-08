@@ -47,6 +47,9 @@ TAILSCALE_SOCKET = os.environ.get("TAILSCALE_SOCKET", "/var/run/tailscale/tailsc
 MAX_DEVICES = 64
 WIZARD_FEATURES = ("container_actions", "wol", "power_actions", "terminal")
 LOCAL_ACTIONS = ("containers", "power")
+# Unter Einstellungen > Funktionen abschaltbar (data/setup.json "modules"). Aus = nirgends zu sehen; Aktionen sind
+# dann auch serverseitig gesperrt, auch wenn config.yml sie erlaubt. Einschalten geht nie über config.yml hinaus.
+MODULES = ("container_actions", "wol", "power_actions", "terminal", "sensors", "smart", "energy", "network", "services")
 
 _lock = threading.Lock()
 
@@ -850,9 +853,19 @@ def merge_config(cfg):
     managed = "hosts" not in cfg
     cfg["_setup"] = {"completed": bool(s.get("completed")), "managed_hosts": managed,
                      "features_locked": sorted((cfg.get("features") or {}).keys()),
+                     "config_features": dict(cfg.get("features") or {}),
                      "alerts_locked": bool(cfg.get("alerts"))}
     feats = {k: v for k, v in (s.get("features") or {}).items() if k in WIZARD_FEATURES}
     cfg["features"] = {**feats, **(cfg.get("features") or {})}
+    mods = {k: bool(v) for k, v in (s.get("modules") or {}).items() if k in MODULES}
+    cfg["modules"] = mods
+    for k in WIZARD_FEATURES:
+        if mods.get(k) is False:
+            cfg["features"][k] = False
+    if mods.get("sensors") is False:
+        cfg["features"]["fan_control"] = False
+    if mods.get("smart") is False:
+        cfg["features"]["smart_tests"] = False
     hosts = list(cfg.get("hosts") or [])
     if managed:
         loc = s.get("local") or {}
@@ -980,6 +993,69 @@ def make_router(state, auth_store, auth_enabled, agent_token_fn):
             "tls_pins": tlspin.listing(),
         }
 
+    def module_list():
+        """Nur was es hier überhaupt gibt: Was das System nicht kann oder config.yml verbietet, taucht nicht auf."""
+        cfg, snap = state.cfg or {}, state.snapshot or {}
+        mods, feats = cfg.get("modules") or {}, cfg.get("features") or {}
+        locked = set((cfg.get("_setup") or {}).get("features_locked", []))
+        raw_feats = (cfg.get("_setup") or {}).get("config_features") or {}
+        nodes = snap.get("proxmox") or []
+        local = local_caps()
+        has = {
+            "container_actions": not cap_off(local, "docker") or any(h.get("agent") for h in cfg.get("hosts", [])),
+            "wol": not cap_off(local, "wol"),
+            "power_actions": True, "terminal": True, "network": True,
+            "sensors": any((n.get("sensors") or {}).get("temps") or (n.get("sensors") or {}).get("fans") for n in nodes),
+            "smart": any((n.get("sensors") or {}).get("disks") for n in nodes),
+            "energy": any((h.get("stats") or {}).get("power") is not None for h in snap.get("hosts") or []),
+            "services": bool(snap.get("services") or cfg.get("services")),
+        }
+        out = []
+        for k in MODULES:
+            if not has[k] and mods.get(k) is not False:
+                continue
+            if k in WIZARD_FEATURES:
+                if k in locked and not raw_feats.get(k):
+                    continue   # in config.yml ausdrücklich aus
+                # Demo zeigt alle Knöpfe, solange nichts ausdrücklich aus ist
+                on = feats.get(k) is not False if os.environ.get("DEMO") == "1" else bool(feats.get(k))
+            else:
+                on = mods.get(k) is not False
+            out.append({"key": k, "on": on})
+        return out
+
+    @r.get("/modules")
+    def get_modules():
+        return {"modules": module_list()}
+
+    class ModuleReq(BaseModel):
+        key: str
+        on: bool
+
+    @r.post("/modules")
+    def set_module(body: ModuleReq, request: Request):
+        if body.key not in MODULES:
+            raise HTTPException(404, "Funktion unbekannt.")
+        if body.on and body.key in WIZARD_FEATURES:
+            require_elevated(auth_store, request, auth_enabled)   # Steuerung freischalten: frische Anmeldung
+
+        def apply(d):
+            d.setdefault("modules", {})[body.key] = body.on
+            if body.key in WIZARD_FEATURES:
+                d.setdefault("features", {})[body.key] = body.on
+                acts = {"container_actions": "containers", "power_actions": "power"}
+                if body.key in acts:
+                    loc = d.setdefault("local", {})
+                    have = set(loc.get("actions") or [])
+                    have = have | {acts[body.key]} if body.on else have - {acts[body.key]}
+                    loc["actions"] = sorted(have)
+        update(apply)
+        reload = getattr(state, "reload", None)
+        if reload:
+            reload()          # sofort wirksam, nicht erst beim nächsten Abfrage-Takt
+        poke()
+        return {"ok": True, "modules": module_list()}
+
     class TlsForget(BaseModel):
         key: str
 
@@ -1027,6 +1103,9 @@ def make_router(state, auth_store, auth_enabled, agent_token_fn):
 
         def apply(d):
             d.setdefault("features", {}).update(feats)
+            for k, v in feats.items():
+                if v:
+                    (d.get("modules") or {}).pop(k, None)   # hier eingeschaltet -> nicht mehr "abgeschaltet"
             loc = d.setdefault("local", {})
             if name:
                 loc["name"] = name

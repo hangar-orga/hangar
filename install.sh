@@ -1,5 +1,6 @@
 #!/bin/sh
-# Hangar installer for Debian, Raspberry Pi OS and Ubuntu (other Linux: Docker/Tailscale still work, extras are skipped).
+# Hangar installer for Linux: Raspberry Pi OS, Debian, Ubuntu (apt), Fedora/RHEL family (dnf), Arch family (pacman),
+# openSUSE (zypper) and Alpine (apk). Derivatives are recognised by their package manager.
 #
 #   ./install.sh                 asks: brand-new device (offers SSH, Docker, Tailscale, ...) or already running device
 #   ./install.sh --new           brand-new device, asks before every step
@@ -64,30 +65,79 @@ need_root() {
 }
 
 # --- system ------------------------------------------------------------------------------------
-OS_NAME="Linux"; APT=""
+OS_NAME="Linux"; PM=""
 if [ -r /etc/os-release ]; then OS_NAME=$(. /etc/os-release; echo "${PRETTY_NAME:-Linux}"); fi
-have apt-get && APT=1
+if have apt-get; then PM=apt
+elif have dnf; then PM=dnf
+elif have pacman; then PM=pacman
+elif have zypper; then PM=zypper
+elif have apk; then PM=apk
+fi
 ARCH=$(uname -m)
-APT_UPDATED=""
-apt_install() {
+PM_UPDATED=""
+apt_q() { run $SUDO env DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=300 "$@"; }
+pkg_install() {  # pkg_install name...
   need_root
-  if [ -z "$APT_UPDATED" ]; then
-    run $SUDO apt-get -o DPkg::Lock::Timeout=300 update -q; APT_UPDATED=1
-  fi
-  run $SUDO env DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=300 install -y -q "$@"
+  case "$PM" in
+    apt)    if [ -z "$PM_UPDATED" ]; then apt_q update -q; PM_UPDATED=1; fi; apt_q install -y -q "$@" ;;
+    dnf)    run $SUDO dnf install -y "$@" ;;
+    # Arch: never refresh the lists without a full upgrade (partial upgrades break the system)
+    pacman) run $SUDO pacman -S --needed --noconfirm "$@" ;;
+    zypper) run $SUDO zypper --non-interactive install "$@" ;;
+    apk)    run $SUDO apk add "$@" ;;
+    *)      warn "Unbekannter Paketmanager – bitte selbst installieren: $*" "Unknown package manager - please install yourself: $*"; return 1 ;;
+  esac
 }
+system_upgrade() {
+  need_root
+  case "$PM" in
+    apt)    apt_q update -q && PM_UPDATED=1
+            apt_q -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold upgrade -y -q ;;
+    dnf)    run $SUDO dnf upgrade -y ;;
+    pacman) run $SUDO pacman -Syu --noconfirm ;;
+    zypper) run $SUDO zypper --non-interactive update ;;
+    apk)    run $SUDO apk update && run $SUDO apk upgrade ;;
+  esac
+}
+service_on() {  # service_on name   -> start now and on every boot (systemd or OpenRC)
+  if have systemctl; then run $SUDO systemctl enable --now "$1"
+  elif have rc-update; then run $SUDO rc-update add "$1" default && run $SUDO rc-service "$1" start
+  elif [ -n "$DRY" ]; then printf '   [dry-run] enable service %s\n' "$1"
+  else return 1; fi
+}
+SSH_PKG=openssh-server; SSH_SVC=sshd
+case "$PM" in
+  apt) SSH_SVC=ssh ;;
+  pacman|zypper|apk) SSH_PKG=openssh ;;
+esac
 ensure_curl() {
   have curl && return 0
-  if [ -n "$APT" ]; then apt_install curl ca-certificates; else
-    warn "curl fehlt – bitte zuerst installieren." "curl is missing - please install it first."; return 1
-  fi
+  pkg_install curl ca-certificates || { warn "curl fehlt – bitte zuerst installieren." "curl is missing - please install it first."; return 1; }
+}
+install_docker() {
+  need_root
+  case "$PM" in
+    pacman|zypper) pkg_install docker docker-compose ;;
+    apk)           pkg_install docker docker-cli-compose ;;
+    *)             # Debian, Raspberry Pi OS, Ubuntu, Fedora, CentOS, RHEL: official script
+                   ensure_curl
+                   if ! run sh -c "curl -fsSL https://get.docker.com | $SUDO sh"; then
+                     warn "Das offizielle Skript kennt dieses System nicht – versuche die Pakete der Distribution." \
+                          "The official script does not know this system - trying the distribution's packages."
+                     case "$PM" in
+                       apt) pkg_install docker.io && { pkg_install docker-compose-v2 || pkg_install docker-compose; } ;;
+                       dnf) pkg_install moby-engine docker-compose ;;
+                       *)   return 1 ;;
+                     esac
+                   fi ;;
+  esac
 }
 
-echo "Hangar installer  ($OS_NAME, $ARCH)"
+echo "Hangar installer  ($OS_NAME, $ARCH${PM:+, $PM})"
 [ -n "$DRY" ] && say "Probelauf: es wird nichts verändert." "Dry run: nothing will be changed."
 if [ "$(uname -s)" != Linux ]; then
-  warn "Hangar läuft auf Linux (Debian, Raspberry Pi OS, Ubuntu …). Dieses System ist $(uname -s)." \
-       "Hangar runs on Linux (Debian, Raspberry Pi OS, Ubuntu ...). This system is $(uname -s)."
+  warn "Hangar läuft auf Linux (Raspberry Pi OS, Debian, Ubuntu, Arch, Fedora …). Dieses System ist $(uname -s)." \
+       "Hangar runs on Linux (Raspberry Pi OS, Debian, Ubuntu, Arch, Fedora ...). This system is $(uname -s)."
   [ -n "$DRY" ] || exit 1
 fi
 case "$ARCH" in
@@ -118,31 +168,27 @@ USER_NAME=$(id -un)
 DOCKER_GROUP_ADDED=""
 
 # --- brand-new device: system basics ------------------------------------------------------------
-if [ "$MODE" = new ] && [ -n "$APT" ]; then
+if [ "$MODE" = new ] && [ -n "$PM" ]; then
   step "Systemupdate" "System update"
   if ask "Paketlisten aktualisieren und installierte Pakete auf den neuesten Stand bringen? (kann ein paar Minuten dauern)" \
          "Refresh package lists and upgrade installed packages? (can take a few minutes)" y; then
-    need_root
-    run $SUDO apt-get -o DPkg::Lock::Timeout=300 update -q && APT_UPDATED=1
-    run $SUDO env DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=300 \
-      -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold upgrade -y -q \
-      || warn "Update hat nicht geklappt – mache trotzdem weiter." "Upgrade failed - continuing anyway."
+    system_upgrade || warn "Update hat nicht geklappt – mache trotzdem weiter." "Upgrade failed - continuing anyway."
   fi
 
   step "SSH-Zugang" "SSH access"
-  if [ ! -x /usr/sbin/sshd ]; then
+  if ! have sshd && [ ! -x /usr/sbin/sshd ]; then
     if ask "OpenSSH-Server installieren? (Fernzugriff per ssh, auch für Hangars Terminal)" \
            "Install the OpenSSH server? (remote access via ssh, also used by Hangar's terminal)" y; then
-      apt_install openssh-server || warn "SSH-Installation fehlgeschlagen." "SSH install failed."
-      run $SUDO systemctl enable --now ssh || true
+      pkg_install "$SSH_PKG" && service_on "$SSH_SVC" || warn "SSH-Installation fehlgeschlagen." "SSH install failed."
     fi
-  elif have systemctl && ! systemctl is-active --quiet ssh 2>/dev/null && ! systemctl is-active --quiet sshd 2>/dev/null; then
+  elif have systemctl && ! systemctl is-active --quiet ssh 2>/dev/null && ! systemctl is-active --quiet sshd 2>/dev/null \
+       && ! systemctl is-active --quiet ssh.socket 2>/dev/null; then
     if ask "SSH ist installiert, aber aus. Einschalten (auch nach jedem Neustart)?" \
            "SSH is installed but off. Turn it on (also after every reboot)?" y; then
-      need_root; run $SUDO systemctl enable --now ssh || warn "Konnte SSH nicht starten." "Could not start SSH."
+      need_root; service_on "$SSH_SVC" || warn "Konnte SSH nicht starten." "Could not start SSH."
     fi
   else
-    say "SSH läuft bereits." "SSH is already running."
+    say "SSH ist vorhanden." "SSH is present."
   fi
 fi
 
@@ -151,13 +197,14 @@ step "Docker" "Docker"
 if have docker; then
   say "Docker ist installiert." "Docker is installed."
 else
-  if ask "Docker ist nicht installiert (Hangar braucht es). Jetzt mit dem offiziellen Skript von get.docker.com installieren?" \
-         "Docker is not installed (Hangar needs it). Install it now with the official script from get.docker.com?" y; then
-    need_root; ensure_curl
-    run sh -c "curl -fsSL https://get.docker.com | $SUDO sh"
+  if ask "Docker ist nicht installiert (Hangar braucht es). Jetzt installieren?" \
+         "Docker is not installed (Hangar needs it). Install it now?" y; then
+    install_docker || { warn "Docker konnte nicht installiert werden: https://docs.docker.com/engine/install/" \
+                             "Could not install Docker: https://docs.docker.com/engine/install/"; exit 1; }
+    service_on docker || warn "Bitte den Docker-Dienst selbst starten." "Please start the Docker service yourself."
   else
-    say "Ohne Docker geht es nicht. Manuell: curl -fsSL https://get.docker.com | sudo sh" \
-        "Hangar cannot run without Docker. Manually: curl -fsSL https://get.docker.com | sudo sh"
+    say "Ohne Docker geht es nicht: https://docs.docker.com/engine/install/" \
+        "Hangar cannot run without Docker: https://docs.docker.com/engine/install/"
     exit 1
   fi
 fi
@@ -169,14 +216,24 @@ if [ "$USER_NAME" != root ] && ! id -nG "$USER_NAME" 2>/dev/null | tr ' ' '\n' |
 fi
 DSUDO=""
 if [ -z "$DRY" ] && ! docker info >/dev/null 2>&1; then DSUDO="$SUDO"; fi
+if [ -z "$DRY" ] && ! $DSUDO docker info >/dev/null 2>&1; then
+  if ask "Der Docker-Dienst läuft nicht. Jetzt starten (auch nach jedem Neustart)?" \
+         "The Docker service is not running. Start it now (also after every reboot)?" y; then
+    need_root; service_on docker || true; sleep 3
+  fi
+fi
 if [ -z "$DRY" ] && ! $DSUDO docker compose version >/dev/null 2>&1; then
-  if [ -n "$APT" ] && ask "Docker Compose fehlt. Paket docker-compose-plugin installieren?" \
-                          "Docker Compose is missing. Install the docker-compose-plugin package?" y; then
-    apt_install docker-compose-plugin || true
+  if [ -n "$PM" ] && ask "Docker Compose fehlt. Jetzt installieren?" "Docker Compose is missing. Install it now?" y; then
+    case "$PM" in
+      apt) pkg_install docker-compose-plugin || pkg_install docker-compose-v2 || true ;;
+      dnf) pkg_install docker-compose-plugin || pkg_install docker-compose || true ;;
+      apk) pkg_install docker-cli-compose || true ;;
+      *)   pkg_install docker-compose || true ;;
+    esac
   fi
   if ! $DSUDO docker compose version >/dev/null 2>&1; then
-    warn "Docker Compose fehlt weiterhin. Am einfachsten Docker über get.docker.com installieren (bringt Compose mit)." \
-         "Docker Compose is still missing. Easiest fix: install Docker via get.docker.com (includes Compose)."
+    warn "Docker Compose fehlt weiterhin: https://docs.docker.com/compose/install/linux/" \
+         "Docker Compose is still missing: https://docs.docker.com/compose/install/linux/"
     exit 1
   fi
 fi
@@ -207,7 +264,7 @@ else
 fi
 
 # --- brand-new device: helpful extras -----------------------------------------------------------
-if [ "$MODE" = new ] && [ -n "$APT" ]; then
+if [ "$MODE" = new ] && [ -n "$PM" ]; then
   MISSING=""
   have smartctl || MISSING="$MISSING smartmontools"
   have ethtool || MISSING="$MISSING ethtool"
@@ -216,7 +273,7 @@ if [ "$MODE" = new ] && [ -n "$APT" ]; then
     if ask "Werkzeuge für Festplatten-Gesundheit und Wake-on-LAN installieren ($MISSING )? Damit kann ein Hangar dieses Gerät per SSH genauer prüfen." \
            "Install tools for disk health and Wake-on-LAN ($MISSING )? Lets a Hangar check this device in more detail over SSH." y; then
       # shellcheck disable=SC2086
-      apt_install $MISSING || warn "Extras konnten nicht installiert werden." "Could not install the extras."
+      pkg_install $MISSING || warn "Extras konnten nicht installiert werden." "Could not install the extras."
     fi
   fi
 fi
@@ -276,7 +333,9 @@ if [ -n "$TS_UP" ] || { have tailscale && tailscale status >/dev/null 2>&1; }; t
   fi
 fi
 
-IP=$(hostname -I 2>/dev/null | awk '{print $1}')
+# "hostname -I" does not exist everywhere (Arch, Alpine)
+IP=$(ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p' | head -n1)
+[ -n "$IP" ] || IP=$(hostname -I 2>/dev/null | awk '{print $1}')
 echo
 say "Fertig! Im Browser öffnen:" "Done! Open in your browser:"
 echo "   http://${IP:-<ip>}:$PORT"

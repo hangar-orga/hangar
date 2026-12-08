@@ -8,6 +8,10 @@ const store = { get: (k, d) => localStorage.getItem(k) ?? d, set: (k, v) => loca
 const I18N = {
   de: {
     loading: "lädt …", asOf: "Stand {time}", unreachableRetry: "Dashboard nicht erreichbar, versuche es erneut …",
+    modTitle: "Funktionen", modText: "Was du ausschaltest, verschwindet auf allen Geräten. Was dein System nicht kann, steht hier gar nicht.",
+    mod_container_actions: "Container starten und stoppen", mod_wol: "Wake-on-LAN", mod_power_actions: "Neustart und Herunterfahren",
+    mod_terminal: "Terminal", mod_sensors: "Temperaturen und Lüfter", mod_smart: "Festplatten (SMART)", mod_energy: "Stromverbrauch",
+    mod_network: "Seite „Netzwerk“", mod_services: "Dienste",
     overview: "Übersicht", services: "Dienste", network: "Netzwerk", refresh: "Aktualisieren", pullRefresh: "Loslassen zum Aktualisieren",
     err_timeout: "antwortet nicht (Zeitüberschreitung)", err_unreachable: "ist nicht erreichbar", err_auth: "lehnt den Zugriff ab (Token falsch?)", err_tls_changed: "zeigt ein anderes HTTPS-Zertifikat als sonst",
     err_http: "meldet einen Fehler", err_other: "Abfrage fehlgeschlagen",
@@ -63,6 +67,10 @@ const I18N = {
   },
   en: {
     loading: "loading …", asOf: "Updated {time}", unreachableRetry: "Dashboard unreachable, retrying …",
+    modTitle: "Features", modText: "What you switch off disappears on all your devices. What your system cannot do is not listed at all.",
+    mod_container_actions: "Start and stop containers", mod_wol: "Wake-on-LAN", mod_power_actions: "Restart and shut down",
+    mod_terminal: "Terminal", mod_sensors: "Temperatures and fans", mod_smart: "Disks (SMART)", mod_energy: "Power usage",
+    mod_network: "Network page", mod_services: "Services",
     overview: "Overview", services: "Services", network: "Network", refresh: "Refresh", pullRefresh: "Release to refresh",
     err_timeout: "is not responding (timeout)", err_unreachable: "is unreachable", err_auth: "denies access (wrong token?)", err_tls_changed: "shows a different HTTPS certificate than before",
     err_http: "reports an error", err_other: "query failed",
@@ -211,13 +219,37 @@ function renderSettings() {
     <h3>${t("accent")}</h3>
     <div class="accents">${ACCENTS.map(([k, c]) => `<button type="button" class="accent-opt" data-accent-opt="${k}" aria-pressed="${k === ac}"
       style="background:${c}" aria-label="${t("ac_" + k)}" title="${t("ac_" + k)}"></button>`).join("")}</div>
+    <div id="modules-set"></div>
     <div id="setup-set"></div>
     <div id="alerts-set"></div>
     <div id="security"></div>`;
   if (typeof renderSetupSettings === "function") renderSetupSettings();
+  renderModules();
   renderAlerts();
   renderSecurity();
 }
+
+async function renderModules(list) {
+  const el = $("modules-set"); if (!el) return;
+  list = list || (await api("/api/setup/modules").catch(() => null))?.modules;
+  if (!list?.length) { el.innerHTML = ""; return; }
+  el.innerHTML = `<h3>${t("modTitle")}</h3><p class="muted small">${t("modText")}</p>
+    <div class="wz-toggles">${list.map((m) => `<label class="wz-toggle"><input type="checkbox" data-module="${m.key}" ${m.on ? "checked" : ""}>
+      <span class="sw" aria-hidden="true"></span><span><b>${t("mod_" + m.key)}</b></span></label>`).join("")}</div>`;
+}
+document.addEventListener("change", async (e) => {
+  const box = e.target.closest?.("[data-module]"); if (!box) return;
+  try {
+    const r = await elevated(() => api("/api/setup/modules", { key: box.dataset.module, on: box.checked }));
+    termInfo = null;
+    await loadTermInfo(true);
+    await renderModules(r.modules);
+    setTimeout(tick, 600);
+  } catch (ex) {
+    box.checked = !box.checked;
+    if (!ex.cancelled) toast(ex.message, true);
+  }
+});
 
 // Feste Texte im Gerüst (ändern sich nur beim Sprachwechsel)
 function renderChrome() {
@@ -965,7 +997,21 @@ function currentRoute() {
 
 let last = null;
 let sparkHist = {};
+// Abgeschaltete Funktionen (Einstellungen > Funktionen): Daten hier entfernen, dann zeigt sie keine Ansicht
+const moduleOn = (k) => last?.modules?.[k] !== false;
+function applyModules(d) {
+  const off = (k) => d.modules?.[k] === false;
+  if (off("services")) d.services = [];
+  if (off("energy")) (d.hosts || []).forEach((h) => { if (h.stats) h.stats.power = null; });
+  (d.proxmox || []).forEach((n) => {
+    if (!n.sensors) return;
+    if (off("sensors")) { n.sensors = { ...n.sensors, temps: [], fans: [] }; delete n.temp; }
+    if (off("smart")) n.sensors = { ...n.sensors, disks: [] };
+  });
+  document.querySelectorAll("[data-tab]").forEach((a) => { a.hidden = off(a.dataset.tab); });
+}
 function render(d) {
+  applyModules(d);
   if (isEditing() && currentRoute()?.kind === "m") { last = d; return; } // nicht mitten im Tippen neu zeichnen
   last = d;
   M = buildMachines(d);
@@ -976,6 +1022,9 @@ function render(d) {
   sparkHist = Object.fromEntries([...d.hosts.map((h) => [h.name, h.history]),
     ...(d.proxmox || []).map((n) => [`pve:${n.name}`, n.history])]);
   let route = currentRoute();
+  if (route && (route.kind === "services" || route.kind === "network") && !moduleOn(route.kind)) {
+    history.replaceState(null, "", "#/"); route = null;
+  }
   if (route?.kind === "m" && !M.byId.has(route.id) && M.alias.has(route.id)) {
     history.replaceState(null, "", href(M.byId.get(M.alias.get(route.id)))); route = currentRoute();
   }
@@ -1561,9 +1610,6 @@ function powerSection(m) {
   const P = pw(), parts = [];
   // Wake-on-LAN: physische Maschinen (Proxmox-Node, Host ohne VM), nicht der Dashboard-Host selbst
   const wolable = P.wol_enabled && (m.kind === "node" || m.kind === "device" || (m.host && !m.parent && !m.host.stats?.virtual && !isLocalHost(m)));
-  if (P.wol_blocked && (m.kind === "node" || m.kind === "device" || (m.host && !m.parent && !isLocalHost(m)))) {
-    parts.push(`<div class="pw-row"><div><b>${t("wolTitle")}</b><p class="muted">${t("wolBlocked")}</p></div>${status("idle", t("capst_off"), true)}</div>`);
-  }
   if (wolable) {
     const e = P.wol?.[m.id], on = online(m);
     parts.push(`<div class="pw-row"><div><b>${t("wolTitle")}</b><p class="muted">${e
@@ -1581,8 +1627,6 @@ function powerSection(m) {
     }
     if (m.device?.actions?.includes("power") && online(m)) {
       parts.push(`<div class="pw-row"><div><b>${t("device")}</b><p class="muted">SSH</p></div><div class="btns">${pBtn("reboot", m.id, "restart", t("reboot"))}${pBtn("shutdown", m.id, "stop", t("shutdown"), "danger")}</div></div>`);
-    } else if (m.device && online(m) && m.device.ssh && m.device.caps?.power?.state === "off") {
-      parts.push(`<div class="pw-row"><div><b>${t("reboot")} / ${t("shutdown")}</b><p class="muted">${esc(capText(m.device.caps.power))}</p></div>${status("idle", t("capst_off"), true)}</div>`);
     }
     if (m.host?.actions?.includes("power") && online(m)) {
       parts.push(`<div class="pw-row"><div><b>${t("host")}</b></div><div class="btns">${pBtn("reboot", m.id, "restart", t("reboot"))}${pBtn("shutdown", m.id, "stop", t("shutdown"), "danger")}</div></div>`);
