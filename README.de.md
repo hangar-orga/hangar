@@ -2,7 +2,7 @@
 <h1 align="center">Hangar</h1>
 <p align="center"><b>Dein Homelab, an einem Ort geparkt.</b><br>
 Die selbst gehostete Steuerzentrale für dein Homelab: sehen, gewarnt werden und eingreifen, ohne fünf Werkzeuge nebeneinander.</p>
-<p align="center"><a href="README.md">English</a> · <a href="#warum-hangar">Warum Hangar</a> · <a href="#schnellstart">Schnellstart</a> · <a href="#funktionen">Funktionen</a> · <a href="#sicherheit">Sicherheit</a> · <a href="#wie-es-entstanden-ist">Wie es entstanden ist</a></p>
+<p align="center"><a href="README.md">English</a> · <a href="#warum-hangar">Warum Hangar</a> · <a href="#schnellstart">Schnellstart</a> · <a href="#highlights">Highlights</a> · <a href="#funktionen">Alle Funktionen</a> · <a href="#sicherheit">Sicherheit</a> · <a href="#wie-es-entstanden-ist">Wie es entstanden ist</a></p>
 
 ![Übersicht](docs/overview.png)
 
@@ -25,6 +25,31 @@ Spezialwerkzeuge können in ihrem Gebiet mehr. Hangar will die eine Stelle sein,
 
 > **Alpha.** Hangar läuft rund um die Uhr in einem Homelab und funktioniert dort gut. Andere Setups hat es aber noch nicht
 > viele gesehen. Fehlerberichte sind sehr willkommen.
+
+## Highlights
+
+### 📱 Fürs Handy gebaut, mit Adressen und eigenem Widget
+
+Jede Weboberfläche in deinem Netz als antippbares `IP:Port` (automatisch gefunden) und ein **Widget-Editor** mit Vorschau.
+
+![Übersicht, Netzwerk-Seite und Widget-Editor](docs/phones.png)
+
+### 🔐 So abgesichert, wie du es willst
+
+- Passwort, **Authenticator-App** (TOTP) und **Passkeys** (Face ID / Touch ID)
+- **App-Sperre**, wenn du die App verlässt
+- **„Wann nachfragen?“**: je Bereich (App, Terminal, Neustart, Container) festlegen, was verlangt wird, jedes Mal oder gemerkt
+- Steuerfunktionen sind aus, bis du sie einschaltest
+
+![Anmeldung, App-Sperre und Regeln](docs/security.png)
+
+### 🎨 Mach es zu deinem
+
+- Startseite **anordnen**: Bereiche, Kacheln und Host-Karten verschieben (Knopf oben), Überschrift antippen klappt ein
+- **17 Themes** inklusive Glas und eigenem Foto, 15 App-Icons, 5 Akzentfarben
+- **Vier Schriftgrößen**, einklappbare Einstellungen, nicht benötigte Funktionen abschaltbar
+
+![Kacheln anordnen, Darstellung und ein Glas-Theme](docs/customize.png)
 
 ## Funktionen
 
@@ -58,8 +83,6 @@ Spezialwerkzeuge können in ihrem Gebiet mehr. Hangar will die eine Stelle sein,
   - Ein Docker-Image mit etwa 60 MB RAM.
   - Kein Build-Schritt, kein Node, kein externes CDN.
   - Python (FastAPI) plus eine einzige Vanilla-JS-Seite.
-
-![Auf dem iPhone](docs/phones.png)
 
 ## Wie es funktioniert
 

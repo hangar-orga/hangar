@@ -2,7 +2,7 @@
 <h1 align="center">Hangar</h1>
 <p align="center"><b>Your homelab, parked in one place.</b><br>
 The self-hosted control centre for your homelab: watch, get alerted and act, without five tools side by side.</p>
-<p align="center"><a href="README.de.md">Deutsch</a> · <a href="#why-hangar">Why Hangar</a> · <a href="#quick-start">Quick start</a> · <a href="#features">Features</a> · <a href="#security">Security</a> · <a href="#how-it-was-made">How it was made</a></p>
+<p align="center"><a href="README.de.md">Deutsch</a> · <a href="#why-hangar">Why Hangar</a> · <a href="#quick-start">Quick start</a> · <a href="#highlights">Highlights</a> · <a href="#features">All features</a> · <a href="#security">Security</a> · <a href="#how-it-was-made">How it was made</a></p>
 
 ![Overview](docs/overview.png)
 
@@ -24,6 +24,31 @@ Specialised tools can do more in their own field. Hangar wants to be the one pla
 
 > **Alpha.** Hangar runs 24/7 in one homelab and works well there, but it hasn't seen many other setups yet.
 > Bug reports are very welcome.
+
+## Highlights
+
+### 📱 Built for the phone, with live addresses and your own widgets
+
+Every web interface in your network as a tappable `IP:port` (found automatically), and a **widget editor** with preview.
+
+![Overview, network page and widget editor](docs/phones.png)
+
+### 🔐 Locked down the way you want it
+
+- Password, **authenticator app** (TOTP) and **passkeys** (Face ID / Touch ID)
+- **App lock** when you leave the app
+- **"When to ask?"**: choose per area (app, terminal, power, containers) what is required, every time or remembered
+- Control features are off until you turn them on
+
+![Sign-in, app lock and confirmation rules](docs/security.png)
+
+### 🎨 Make it yours
+
+- **Arrange** the start page: move sections, tiles and host cards (button at the top), tap a heading to collapse it
+- **17 themes** including glass and your own photo, 15 app icons, 5 accent colours
+- **Four text sizes**, collapsible settings, switch off features you don't need
+
+![Arranging tiles, appearance settings and a glass theme](docs/customize.png)
 
 ## Features
 
@@ -61,8 +86,6 @@ Specialised tools can do more in their own field. Hangar wants to be the one pla
 | | |
 |---|---|
 | ![Host detail](docs/host.png) | ![Light theme](docs/light.png) |
-
-![On the iPhone](docs/phones.png)
 
 ## How it works
 
