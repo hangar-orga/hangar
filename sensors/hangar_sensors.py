@@ -9,6 +9,8 @@ Environment (see install.sh):
   ALLOW_IPS           comma separated client addresses; empty = any (token still required)
   ALLOW_SMART_TESTS   1 = self-tests may be started
   ALLOW_FANS          1 = fan curves may be changed
+  TLS_CERT / TLS_KEY  serve HTTPS with this certificate (install.sh creates a self-signed one; the dashboard
+                      remembers it on first contact, so the token never travels in clear text)
 
 Fan control writes the curve into the chip's own automatic mode (Nuvoton "Smart Fan IV"), so the hardware
 keeps regulating even if this program hangs or dies. The chip's last (critical) point is never touched.
@@ -20,6 +22,7 @@ import json
 import os
 import re
 import signal
+import ssl
 import subprocess
 import sys
 import threading
@@ -498,7 +501,15 @@ def main():
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     apply_saved()
     server = ThreadingHTTPServer((os.environ.get("LISTEN", "127.0.0.1"), int(os.environ.get("PORT", "8766"))), Handler)
-    print(f"listening on {server.server_address[0]}:{server.server_address[1]}", flush=True)
+    scheme = "http"
+    if os.environ.get("TLS_CERT") and os.environ.get("TLS_KEY"):
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+        ctx.load_cert_chain(os.environ["TLS_CERT"], os.environ["TLS_KEY"])
+        # handshake in the request thread, so a slow client cannot block the listener
+        server.socket = ctx.wrap_socket(server.socket, server_side=True, do_handshake_on_connect=False)
+        scheme = "https"
+    print(f"listening on {scheme}://{server.server_address[0]}:{server.server_address[1]}", flush=True)
     server.serve_forever()
 
 

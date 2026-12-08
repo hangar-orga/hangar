@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.2.1-alpha – security hardening
+
+- Docker socket moved out of the web app into a small helper container (`hangar-helper`) without network. It only
+  lists containers and starts/stops/restarts them (never Hangar itself); environment variables and mounts of
+  other containers are no longer visible to Hangar
+- Dashboard and agent drop root at start (user 10001, no capabilities, `no-new-privileges`)
+- Agents speak HTTPS with their own certificate; the dashboard remembers certificates of agents, Proxmox, the
+  sensors service and Home Assistant on first contact and refuses to send tokens to a different one.
+  Certificates can be confirmed again in the setup assistant. `http://` agent addresses are upgraded automatically
+- Requests carrying tokens no longer follow redirects; setup assistant warns about agents reachable only via plain HTTP on the LAN
+- Hangar sensors: optional HTTPS (`install.sh` creates a certificate)
+- New SECURITY.md / SECURITY.de.md
+- Update note: run `docker compose up -d --build` (dashboard) or `docker compose -f docker-compose.agent.yml up -d --build`
+  (agents) - the helper container is new
+
 ## 0.2.0-alpha – setup assistant
 
 - New: setup assistant on first start (and from Settings): account with TOTP/passkeys, host self-test, devices from

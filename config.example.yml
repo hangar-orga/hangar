@@ -42,7 +42,7 @@ hosts:
     # actions: [containers, power]
     # ssh: { user: pi }               # terminal: user on this host (host defaults to 127.0.0.1)
   - name: media-vm
-    agent: http://media-vm:8765
+    agent: https://media-vm:8765      # certificate is remembered on first contact
     # ssh: { user: me, host: 192.168.1.20 }
 
 # Proxmox via API token (read-only role PVEAuditor is enough; power buttons set up their own role).
@@ -50,9 +50,9 @@ hosts:
 #   url: https://proxmox:8006
 #   token_id: hangar@pve!hangar
 #   token_secret: ${PVE_TOKEN_SECRET}  # from .env
-#   verify_ssl: false                  # Proxmox uses a self-signed certificate by default
+#   verify_ssl: false                  # self-signed (default): Hangar remembers the certificate on first contact
 #   ssh: { user: root, host: 192.168.1.5 }
-#   sensors: http://192.168.1.5:8766   # temperatures, fans, SMART: install sensors/ on the Proxmox host
+#   sensors: https://192.168.1.5:8766  # temperatures, fans, SMART: install sensors/ on the Proxmox host
 
 # Service tiles with link + reachability check.
 services:

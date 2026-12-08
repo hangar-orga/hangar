@@ -20,7 +20,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from fastapi.staticfiles import StaticFiles
 
-from . import alerts, auth, demo, hoststats, i18n, power, sensors, setup, terminal
+from . import alerts, auth, demo, hoststats, i18n, power, sensors, setup, terminal, tlspin
 from .auth import COOKIE, ELEV_COOKIE, AuthStore, make_router, require_elevated
 from .historydb import HistoryDB
 
@@ -57,8 +57,7 @@ def load_config():
 async def fetch_agent(client, host):
     if host.get("local"):
         return await asyncio.to_thread(hoststats.collect)
-    r = await client.get(f"{host['agent'].rstrip('/')}/agent/stats",
-                         headers={"X-Agent-Token": AGENT_TOKEN}, timeout=5)
+    r = await tlspin.agent_request(host["agent"], "GET", "/agent/stats", AGENT_TOKEN, timeout=5)
     r.raise_for_status()
     return r.json()
 
@@ -69,7 +68,7 @@ async def fetch_proxmox(cfg):
         return None
     headers = {"Authorization": f"PVEAPIToken={pve['token_id']}={pve['token_secret']}"}
     base = pve["url"].rstrip("/") + "/api2/json"
-    async with httpx.AsyncClient(verify=pve.get("verify_ssl", True), headers=headers, timeout=5) as c:
+    async with tlspin.PinnedClient(pve["url"], await tlspin.proxmox_verify(pve), headers=headers, timeout=5) as c:
         async def get(path):
             r = await c.get(base + path)
             r.raise_for_status()
@@ -115,8 +114,8 @@ async def fetch_power(client, spec):
         r = await client.get(f"{url}/cm", params={"cmnd": "Status 8"}, timeout=4)
         return float(r.json()["StatusSNS"]["ENERGY"]["Power"])
     if kind == "homeassistant":
-        r = await client.get(f"{url}/api/states/{spec['entity']}", timeout=4,
-                             headers={"Authorization": f"Bearer {spec['token']}"})
+        async with await tlspin.client(url, timeout=4) as c:  # Token: nur an das gemerkte Zertifikat
+            r = await c.get(f"{url}/api/states/{spec['entity']}", headers={"Authorization": f"Bearer {spec['token']}"})
         r.raise_for_status()
         return float(r.json()["state"])
     raise ValueError(f"unbekannter Strom-Typ: {kind}")
@@ -289,6 +288,7 @@ class State:
         errors = []
         hosts_cfg = self.cfg.get("hosts", [])
         devs_cfg = self.cfg.get("devices") or []
+        # Dienst-Checks und Steckdosen ohne Token: hier reicht "antwortet etwas". Alles mit Token läuft über tlspin.
         async with httpx.AsyncClient(verify=False, follow_redirects=True) as client:
             host_res, pve_res, svc_res, dev_res = await asyncio.gather(
                 asyncio.gather(*(fetch_host(client, h) for h in hosts_cfg), return_exceptions=True),
@@ -331,7 +331,7 @@ class State:
             return
         node = next((n for n in online if n["name"] == pve.get("sensors_node")), online[0])
         try:
-            async with httpx.AsyncClient() as client:
+            async with await tlspin.client(url) as client:
                 node["sensors"] = await sensors.fetch(client, url)
             node["temp"] = node["sensors"].get("cpu_temp")
         except Exception as e:  # noqa: BLE001
@@ -388,6 +388,8 @@ state = State()
 
 def error_code(e):
     """Technische Ausnahme -> kurzer Code, den die Oberfläche übersetzt."""
+    if isinstance(e, tlspin.CertChanged):
+        return "tls_changed"
     if isinstance(e, httpx.TimeoutException):
         return "timeout"
     if isinstance(e, (httpx.ConnectError, OSError)):
@@ -771,8 +773,7 @@ if MODE == "dashboard":
                 raise HTTPException(403, "Für diesen Host nicht freigegeben (actions: [power]).")
             if ch.get("local"):
                 return await asyncio.to_thread(power.host_power, body.action)
-            async with httpx.AsyncClient(timeout=20) as c:
-                r = await c.post(f"{ch['agent'].rstrip('/')}/agent/power/{body.action}", headers={"X-Agent-Token": AGENT_TOKEN})
+            r = await tlspin.agent_request(ch["agent"], "POST", f"/agent/power/{body.action}", AGENT_TOKEN, timeout=20)
             if r.status_code >= 400:
                 raise HTTPException(502, r.json().get("detail", r.text) if "json" in r.headers.get("content-type", "") else r.text)
             return r.json()
@@ -931,9 +932,7 @@ if MODE == "dashboard":
         if cfg_host.get("local"):
             res = await asyncio.to_thread(run_container_action, name, action)
         else:
-            async with httpx.AsyncClient(timeout=70) as c:
-                r = await c.post(f"{cfg_host['agent'].rstrip('/')}/agent/containers/{name}/{action}",
-                                 headers={"X-Agent-Token": AGENT_TOKEN})
+            r = await tlspin.agent_request(cfg_host["agent"], "POST", f"/agent/containers/{name}/{action}", AGENT_TOKEN, timeout=70)
             if r.status_code >= 400:
                 detail = r.json().get("detail") if r.headers.get("content-type", "").startswith("application/json") else r.text
                 raise HTTPException(r.status_code if r.status_code in (400, 403, 404) else 502, detail or f"Agent: HTTP {r.status_code}")

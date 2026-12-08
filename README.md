@@ -49,7 +49,7 @@ There is one image with two modes:
 | Mode | Where | What |
 |---|---|---|
 | `dashboard` | one always-on machine (e.g. a Pi) | Web UI. Polls everything every few seconds and reads its own host directly. |
-| `agent` | every other Linux host (VMs, more Pis, NAS) | Serves only `/agent/stats` on port 8765. Protected by a shared token. |
+| `agent` | every other Linux host (VMs, more Pis, NAS) | Serves only `/agent/stats` on port 8765 over HTTPS. Protected by a shared token. |
 
 Proxmox needs no agent, because Hangar talks to its API. Hangar is designed for a private network such as your LAN or
 [Tailscale](https://tailscale.com). Don't expose it to the internet.
@@ -116,7 +116,8 @@ docker compose up -d --build      # then open http://<host>:8080
    ```bash
    docker compose -f docker-compose.agent.yml up -d --build
    ```
-   Then add the host to `config.yml` with `agent: http://<host>:8765`.
+   Then add the host to `config.yml` with `agent: https://<host>:8765` (the agent creates its own certificate,
+   Hangar remembers it on first contact).
 3. **Proxmox (optional).** Create a read-only API token on the Proxmox host:
    ```bash
    pveum user add hangar@pve
@@ -202,9 +203,12 @@ alerts:
   - Session cookies are signed and HttpOnly.
   - Optional TOTP and passkeys.
 - Restart, shutdown, the terminal and similar actions require a sign-in from the last 10 minutes.
-- The Docker socket is mounted, and `:ro` does **not** make the Docker API read-only.
-  Keep port 8080 and agent port 8765 inside your LAN or tailnet.
-  Control features stay off until you turn them on.
+- Hangar itself runs as a normal user. Only a small helper without network access has the Docker socket, and it
+  allows nothing but listing and start/stop/restart.
+- Agents speak HTTPS. Hangar remembers every device's certificate on first contact and never sends a token to a
+  different one.
+- Keep port 8080 and agent port 8765 inside your LAN or tailnet. Control features stay off until you turn them on.
+- Details, including what is still open: [SECURITY.md](SECURITY.md).
 - Secrets live in `.env` and `data/`. Both are git-ignored.
 
 Found a security issue? Please open a private security advisory instead of a public issue.
@@ -219,6 +223,10 @@ mkdir -p /tmp/h && DEMO=1 CONFIG=/nonexistent AUTH_FILE=/tmp/h/auth.json HISTORY
 ```
 
 The front end is `app/static/` (`app.js`, `style.css`) with no build step. To regenerate the icons, run `python tools/make_icons.py` (needs Pillow).
+
+## Roadmap
+
+Planned next: see [ROADMAP.md](ROADMAP.md).
 
 ## How it was made
 

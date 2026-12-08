@@ -1,0 +1,85 @@
+# Sicherheit
+
+Hangar ist eine Alpha. Es verwaltet Rechner und braucht dafür echte Rechte. Diese Seite sagt offen, was Hangar
+darf, wie das begrenzt ist und was noch offen ist. Du hast ein Problem gefunden? Bitte als **private Security
+Advisory** auf GitHub melden, nicht als öffentliches Issue.
+
+## Was wo läuft
+
+| Teil | Läuft als | Darf |
+|---|---|---|
+| `hangar` (Dashboard) | normaler Benutzer (uid 10001), keine Capabilities, `no-new-privileges` | Weboberfläche, Messwerte, Verbindung zu Agents/Proxmox/Sensoren, SSH-Terminal |
+| `hangar-helper` | root, **kein Netzwerk**, alle Capabilities bis auf `KILL` entzogen, Dateisystem nur lesend | Docker-Socket + Neustart. Nur über eine Socket-Datei erreichbar, die er mit `hangar` teilt |
+| `hangar-agent` (weitere Hosts) | normaler Benutzer wie das Dashboard | Liefert die Werte dieses Hosts über **HTTPS** mit eigenem Zertifikat |
+| `hangar-agent-helper` | wie `hangar-helper` | Docker + Neustart auf diesem Host, nur was `AGENT_ACTIONS` erlaubt |
+| `hangar-sensors` (Proxmox/Linux ohne Docker, optional) | root (systemd, gehärtete Unit) | Temperaturen, SMART, Lüfter. HTTPS, wenn mit dem aktuellen `install.sh` eingerichtet |
+
+### Der Docker-Socket
+
+Wer mit dem Docker-Socket sprechen kann, ist praktisch root auf dem Host: Er kann einen Container starten, der `/`
+einbindet. `:ro` beim Einbinden ändert daran nichts. Deshalb hat die Weboberfläche den Socket nicht mehr. Nur der
+Helfer hat ihn, und er versteht genau diese Anfragen:
+
+- Container auflisten (nur Name, Image, Zustand, Ports, Netzwerke, Compose-Projekt; **keine** Umgebungsvariablen,
+  Mounts oder sonstigen Labels)
+- Docker-Version
+- Container starten / stoppen / neu starten: nur wenn erlaubt (`HELPER_ACTIONS`), nie Hangars eigene Container
+- Host neu starten / herunterfahren: nur wenn erlaubt
+- CPU-Energiezähler lesen (RAPL)
+
+Alles andere gibt es im Helfer nicht: Container anlegen, exec, Images, Volumes, Dateien aus Containern holen,
+Container inspizieren. Siehe `app/helper.py`.
+
+Auf dem Dashboard-Host erlaubt der Helfer standardmäßig `containers,power`. So funktionieren die Knöpfe, die du im
+Einrichtungsassistenten einschaltest. Die Knöpfe brauchen trotzdem `features.*` und die `actions` des Hosts in
+config.yml. Wer es enger will, setzt in der `.env` `HANGAR_HELPER_ACTIONS=` (nichts) oder `=containers`. Auf
+Agent-Hosts erlaubt der Helfer genau `AGENT_ACTIONS` (standardmäßig nichts).
+
+### Ohne root
+
+Dashboard- und Agent-Container starten nur kurz als root. In dieser Zeit übergeben sie `./data` an Benutzer 10001
+(und erzeugen beim Agent das Zertifikat). Danach wechseln sie endgültig zu diesem Benutzer. `/`, `/proc` und `/sys`
+sind weiter nur lesend eingebunden, damit Hangar Plattenbelegung und Messwerte lesen kann. Als normaler Benutzer
+kommt Hangar aber nicht an `/etc/shadow`, `/root` und die `~/.ssh`-Ordner. Notausgang (nicht empfohlen):
+`RUN_AS_ROOT=1` in der `.env`.
+
+## Verbindungen und Tokens
+
+- **Agents** sprechen HTTPS mit einem selbstsignierten Zertifikat. Es entsteht beim ersten Start in `./data/tls`.
+- **Zertifikat merken (Trust on first use).** Beim ersten Kontakt merkt sich das Dashboard das Zertifikat jedes
+  Agents, von Proxmox (bei `verify_ssl: false`), vom Sensor-Dienst und von Home Assistant, und zwar in
+  `data/tls-pins.json`. Das funktioniert wie bei SSH-Host-Schlüsseln. Zeigt ein Gerät später ein anderes
+  Zertifikat, schickt Hangar **nichts** mehr dorthin (kein Token) und meldet „zeigt ein anderes HTTPS-Zertifikat“.
+  Nach einer Neuinstallation bestätigst du das neue Zertifikat im Assistenten unter *Selbsttest → Zertifikate*
+  (dafür ist eine frische Anmeldung nötig).
+- Eine `http://`-Agent-Adresse wird automatisch zu `https://`, wenn der Agent HTTPS spricht. Das prüft Hangar,
+  ohne das Token zu senden.
+- Anfragen mit Token folgen nie Weiterleitungen.
+- Dienst-Checks („läuft Jellyfin?“) prüfen keine Zertifikate. Sie senden keine Geheimnisse und schauen nur, ob
+  etwas antwortet.
+- Über Tailscale ist ohnehin alles durch WireGuard verschlüsselt. Das bleibt die empfohlene Einrichtung.
+
+## Anmeldung
+
+- Ein Admin-Konto. Das Passwort ist mit scrypt gehasht, Anmeldeversuche sind begrenzt, die Sitzungs-Cookies sind
+  signiert und HttpOnly. TOTP und Passkeys sind optional.
+- Neustart, Herunterfahren, Terminal, Proxmox-Rechte und das Zurücksetzen von Zertifikaten verlangen eine
+  Anmeldung aus den letzten 10 Minuten.
+- Nutze HTTPS für das Dashboard selbst, vor allem bei Anmeldung aus dem Heimnetz. `tailscale serve --bg <Port>`
+  liefert ein echtes Zertifikat.
+
+## Grenzen, ehrlich gesagt
+
+- **Hangar ist ein lohnendes Ziel.** Wer das Dashboard übernimmt, bekommt seinen SSH-Terminal-Schlüssel
+  (`data/ssh`). Damit kommt er auf jeden Rechner, auf dem du den Schlüssel eingetragen hast. Trag ihn wo
+  möglich für einen normalen Benutzer mit sudo ein statt für `root`, und nur dort, wo du das Terminal wirklich
+  willst.
+- **Ein Agent-Token für alle Agents.** Wird ein Agent-Host übernommen, steht in seiner `.env` das Token, das auch
+  die anderen Agents akzeptieren. Eigene Tokens pro Host sind geplant.
+- Das Proxmox-Token darf VMs starten, stoppen und neu starten, sobald du „Rechte einrichten“ ausgeführt hast.
+- Dem ersten Kontakt wird vertraut (TOFU). Füge Geräte hinzu, während du in deinem eigenen Netz oder Tailnet bist.
+- Das Dashboard läuft mit `network_mode: host` (Wake-on-LAN, echte Client-IPs) und `pid: host` (Werte pro
+  Container). Beides wird für Funktionen gebraucht. Ein Angreifer sieht dadurch mehr, wird aber nicht root.
+- Lass Port 8080 (oder deinen) und 8765 im LAN oder Tailnet. Leite sie nie am Router nach außen weiter.
+- Geheimnisse liegen in `.env` und `data/`. Beides ignoriert git. Sichere `data/` (Login, Verlauf, SSH-Schlüssel,
+  Zertifikate).

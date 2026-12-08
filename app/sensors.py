@@ -8,6 +8,8 @@ import time
 
 import httpx
 
+from . import tlspin
+
 ERRORS = {
     "token": "Sensor-Dienst lehnt das Token ab (SENSORS_TOKEN prüfen).",
     "smart_off": "SMART-Tests sind auf dem Host aus (ALLOW_SMART_TESTS=1 setzen).",
@@ -37,7 +39,7 @@ async def fetch(client, url):
 async def post(url, path, body):
     """Forward an action. Returns None on success, otherwise a readable (German) message."""
     try:
-        async with httpx.AsyncClient(timeout=45) as c:
+        async with await tlspin.client(url, timeout=45) as c:
             r = await c.post(url.rstrip("/") + path, json=body, headers=_headers())
     except httpx.HTTPError:
         return "Sensor-Dienst nicht erreichbar."

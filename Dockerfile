@@ -1,8 +1,11 @@
 FROM python:3.12-slim
 WORKDIR /srv
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt \
+ && echo 'hangar:x:10001:10001:Hangar:/data:/usr/sbin/nologin' >> /etc/passwd \
+ && echo 'hangar:x:10001:' >> /etc/group
 COPY app ./app
-ENV PYTHONUNBUFFERED=1 MODE=dashboard PORT=8080
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 MODE=dashboard PORT=8080
 EXPOSE 8080
-CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT}"]
+# app/run.py prepares /data and then drops root (runs as user "hangar", uid 10001). MODE=helper stays root.
+CMD ["python", "-m", "app.run"]
