@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.2-alpha – features on/off, more Linux systems
+
+- Settings → Features: switch off container actions, Wake-on-LAN, restart/shut down, terminal, temperatures/fans,
+  disks (SMART), power usage, network page and services. Off means gone on all devices; actions are also refused by the server
+- Things your system cannot do are hidden instead of shown greyed out
+- `install.sh` now also handles Fedora/RHEL (dnf), Arch (pacman), openSUSE (zypper) and Alpine (apk);
+  sensors installer too
+- Fixed: an empty screen-high area below the content (hidden sign-in screen still took up space), noticeable on phones
+- Helper containers set `apparmor:unconfined` so restart/shut down can reach systemd on Debian/Ubuntu (not yet tested there)
+
 ## 0.2.1-alpha – security hardening
 
 - Docker socket moved out of the web app into a small helper container (`hangar-helper`) without network. It only

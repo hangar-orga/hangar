@@ -1,10 +1,27 @@
 <p align="center"><img src="docs/logo.png" width="96" alt="Hangar-Logo"></p>
 <h1 align="center">Hangar</h1>
 <p align="center"><b>Dein Homelab, an einem Ort geparkt.</b><br>
-Ein kleines, selbst gehostetes Dashboard für Raspberry Pis, Proxmox und Docker. Zuerst fürs iPhone gebaut.</p>
-<p align="center"><a href="README.md">English</a> · <a href="#schnellstart">Schnellstart</a> · <a href="#funktionen">Funktionen</a> · <a href="#sicherheit">Sicherheit</a> · <a href="#wie-es-entstanden-ist">Wie es entstanden ist</a></p>
+Die selbst gehostete Steuerzentrale für dein Homelab: sehen, gewarnt werden und eingreifen, ohne fünf Werkzeuge nebeneinander.</p>
+<p align="center"><a href="README.md">English</a> · <a href="#warum-hangar">Warum Hangar</a> · <a href="#schnellstart">Schnellstart</a> · <a href="#funktionen">Funktionen</a> · <a href="#sicherheit">Sicherheit</a> · <a href="#wie-es-entstanden-ist">Wie es entstanden ist</a></p>
 
 ![Übersicht](docs/overview.png)
+
+## Warum Hangar
+
+Ich habe für mein Homelab ein passendes Dashboard und eine Steuerzentrale gesucht. Nachdem ich Open Pi, Beszel und
+weitere Dienste durch hatte, ist mir aufgefallen: Viele Funktionen sind richtig gut, aber kein einziges Werkzeug hat
+alle meine Anforderungen erfüllt.
+
+Am Ende läuft ein Dienst fürs Monitoring, ein zweiter für die Erreichbarkeit, ein dritter für Benachrichtigungen, und
+zum Steuern kommen noch mehr dazu. Irgendwann verliert man den Überblick. Deshalb habe ich Hangar gebaut.
+
+**Mit Hangar ist alles an einem Ort:**
+
+| 👀 Sehen | 🔔 Gewarnt werden | 🎛️ Eingreifen | 🧩 Nur was du brauchst |
+|---|---|---|---|
+| Rechner, Container, VMs, Dienste, Festplatten und Temperaturen | Nachricht aufs Handy, wenn etwas ausfällt oder voll läuft | Container, Rechner und VMs starten und stoppen, Wake-on-LAN, Terminal | Steuerung ist anfangs aus, Ungenutztes verschwindet |
+
+Spezialwerkzeuge können in ihrem Gebiet mehr. Hangar will die eine Stelle sein, an der du im Alltag nachschaust und handelst.
 
 > **Alpha.** Hangar läuft rund um die Uhr in einem Homelab und funktioniert dort gut. Andere Setups hat es aber noch nicht
 > viele gesehen. Fehlerberichte sind sehr willkommen.
@@ -12,7 +29,8 @@ Ein kleines, selbst gehostetes Dashboard für Raspberry Pis, Proxmox und Docker.
 ## Funktionen
 
 - **In Minuten eingerichtet.** Ein Installationsskript, danach ein Assistent im Browser: Konto, Selbsttest, Geräte aus
-  Tailscale oder per Netzwerk-Scan, Benachrichtigungen. Was eine Maschine nicht kann, ist ausgegraut statt fehlerhaft.
+  Tailscale oder per Netzwerk-Scan, Benachrichtigungen. Was eine Maschine nicht kann, wird ausgeblendet.
+- **Funktionen nach Wahl.** Unter Einstellungen schaltest du ab, was du nicht brauchst.
 - **Geräte ohne Agent.** Ping-Status, Wake-on-LAN, Terminal und Neustart per SSH, für alles mit einer IP.
 - **Alles auf einen Blick.** CPU, RAM, Platten, Temperatur, Stromschätzung, Netzwerk, Laufzeit, Container, Proxmox-Nodes, VMs und LXCs.
 - **Verlauf** bis 30 Tage, mit Diagrammen für jede Maschine (gespeichert in SQLite).
@@ -40,15 +58,29 @@ Ein kleines, selbst gehostetes Dashboard für Raspberry Pis, Proxmox und Docker.
 
 ## Wie es funktioniert
 
-Es gibt ein Image mit zwei Modi:
+Es gibt ein Image mit drei Modi:
 
 | Modus | Wo | Was |
 |---|---|---|
 | `dashboard` | ein Gerät, das immer läuft (z. B. ein Pi) | Weboberfläche. Fragt alle paar Sekunden alles ab und liest den eigenen Host direkt. |
 | `agent` | jeder weitere Linux-Host (VMs, weitere Pis, NAS) | Liefert nur `/agent/stats` auf Port 8765 über HTTPS. Geschützt durch ein gemeinsames Token. |
+| `helper` | neben Dashboard und Agent | Einziger Teil mit Docker-Socket, ohne Netzwerk, feste Liste erlaubter Befehle. |
 
 Proxmox braucht keinen Agent, weil Hangar mit seiner API spricht. Hangar ist für ein privates Netz gedacht, also dein LAN oder
 [Tailscale](https://tailscale.com). Stell es nicht ins Internet.
+
+## Unterstützte Systeme
+
+Hangar läuft in Docker auf 64-Bit-Linux (arm64 / x86-64).
+
+| System | Stand |
+|---|---|
+| Raspberry Pi OS, Debian | im täglichen Einsatz |
+| Ubuntu Server, Fedora, openSUSE, Alpine | Installer im Probelauf und Paketnamen geprüft, komplette Installation noch nicht getestet |
+| Arch und Verwandte | Installer-Weg nur nachgestellt |
+
+Neustart / Herunterfahren braucht systemd (auf Alpine nicht vorhanden, die Knöpfe sind dort ausgeblendet). Rückmeldungen
+von anderen Systemen sind willkommen.
 
 ## Schnellstart
 

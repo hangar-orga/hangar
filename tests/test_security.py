@@ -166,3 +166,20 @@ def test_direct_action_validates_before_docker(monkeypatch):
         hoststats.docker_action_direct("../../x", "stop")
     with pytest.raises(ValueError):
         hoststats.docker_action_direct("web", "create")
+
+
+# ---------------------------------------------------------------- Funktionen abschalten
+def test_module_off_beats_config(monkeypatch, tmp_path):
+    from app import setup
+    monkeypatch.setattr(setup, "load", lambda: {"modules": {"wol": False, "terminal": False, "sensors": False, "smart": False}})
+    cfg = setup.merge_config({"features": {"wol": True, "terminal": True, "fan_control": True, "smart_tests": True,
+                                           "power_actions": True}})
+    f = cfg["features"]
+    assert not f["wol"] and not f["terminal"] and not f["fan_control"] and not f["smart_tests"]
+    assert f["power_actions"]
+
+
+def test_module_on_never_exceeds_config(monkeypatch):
+    from app import setup
+    monkeypatch.setattr(setup, "load", lambda: {"modules": {"terminal": True}, "features": {"terminal": True}})
+    assert setup.merge_config({"features": {"terminal": False}})["features"]["terminal"] is False
