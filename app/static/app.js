@@ -12,7 +12,7 @@ const I18N = {
     mod_container_actions: "Container starten und stoppen", mod_wol: "Wake-on-LAN", mod_power_actions: "Neustart und Herunterfahren",
     mod_terminal: "Terminal", mod_sensors: "Temperaturen und Lüfter", mod_smart: "Festplatten (SMART)", mod_energy: "Stromverbrauch",
     mod_network: "Seite „Netzwerk“", mod_services: "Dienste",
-    arrange: "Anordnen", arrangeDone: "Fertig", arrangeReset: "Zurücksetzen", moveUp: "Nach vorne", moveDown: "Nach hinten",
+    arrange: "Anordnen", arrangeHint: "Mit den Pfeilen verschieben, Überschrift antippen klappt ein.", arrangeDone: "Fertig", arrangeReset: "Zurücksetzen", moveUp: "Nach vorne", moveDown: "Nach hinten",
     ws_small: "Klein", ws_medium: "Mittel", ws_large: "Groß", wNone: "Ohne", wBlocks: "Inhalt und Reihenfolge", wMetrics: "Werte", wTitle: "Überschrift",
     wb_hosts: "Hosts", wb_services: "Dienste-Liste", wb_problems: "Probleme", wb_counts: "Zähler", wm_cpu: "CPU", wm_mem: "RAM", wm_disk: "Platte", wm_temp: "Temperatur",
     wAllGood: "Alles läuft", wHint: "Die Vorschau ist eine Annäherung. Auf kleinen und mittleren Widgets passt die Dienste-Liste nur, wenn Hosts aus sind. Das echte Widget übernimmt Änderungen beim nächsten Aktualisieren (iOS entscheidet wann, meist in einigen Minuten). Einmalig nötig: das Skript unter Sicherheit → iPhone-Widget neu kopieren. Sperrbildschirm-Widgets färbt iOS selbst.",
@@ -86,7 +86,7 @@ const I18N = {
     mod_container_actions: "Start and stop containers", mod_wol: "Wake-on-LAN", mod_power_actions: "Restart and shut down",
     mod_terminal: "Terminal", mod_sensors: "Temperatures and fans", mod_smart: "Disks (SMART)", mod_energy: "Power usage",
     mod_network: "Network page", mod_services: "Services",
-    arrange: "Arrange", arrangeDone: "Done", arrangeReset: "Reset", moveUp: "Move earlier", moveDown: "Move later",
+    arrange: "Arrange", arrangeHint: "Move with the arrows, tap a heading to collapse it.", arrangeDone: "Done", arrangeReset: "Reset", moveUp: "Move earlier", moveDown: "Move later",
     ws_small: "Small", ws_medium: "Medium", ws_large: "Large", wNone: "None", wBlocks: "Content and order", wMetrics: "Values", wTitle: "Heading",
     wb_hosts: "Hosts", wb_services: "Service list", wb_problems: "Problems", wb_counts: "Counters", wm_cpu: "CPU", wm_mem: "RAM", wm_disk: "Disk", wm_temp: "Temperature",
     wAllGood: "All good", wHint: "The preview is an approximation. On small and medium widgets the service list only fits with hosts switched off. The real widget picks up changes at its next refresh (iOS decides when, usually within minutes). Needed once: copy the script again under Security → iPhone widget. iOS tints lock screen widgets itself.",
@@ -839,12 +839,16 @@ function applyLayout() {
     sec.querySelector(".sec-toggle").setAttribute("aria-expanded", String(!closed));
   }
   document.body.classList.toggle("arranging", arranging);
+  // "Fertig" bleibt beim Verschieben unter der Kopfleiste stehen
+  if (arranging) document.documentElement.style.setProperty("--appbar-h", `${document.querySelector(".appbar")?.offsetHeight || 0}px`);
   const btn = $("arrange-btn");
   if (btn) {
-    btn.innerHTML = arranging ? t("arrangeDone") : t("arrange");
+    btn.innerHTML = arranging ? t("arrangeDone") : `${icon("grid")}${t("arrange")}`;
     btn.classList.toggle("primary", arranging);
     $("arrange-reset").textContent = t("arrangeReset");
     $("arrange-reset").hidden = !arranging;
+    $("arrange-hint").textContent = t("arrangeHint");
+    $("arrange-hint").hidden = !arranging;
   }
 }
 function moveItem(btn) {

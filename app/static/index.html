@@ -33,7 +33,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="theme-color" content="#111214" id="theme-color">
   <meta name="format-detection" content="telephone=no">
-  <link rel="stylesheet" href="/static/style.css?v=0.2.9">
+  <link rel="stylesheet" href="/static/style.css?v=0.2.10">
 </head>
 <body>
   <header class="appbar">
@@ -68,8 +68,9 @@
         <div class="section-head"><button type="button" class="sec-toggle"><h2 id="h-hosts"></h2></button><div class="seg" id="host-view" role="group"></div></div>
         <div class="sec-body"><div id="hosts" class="grid"></div></div>
       </section>
-      <div class="arrange-row"><button type="button" class="btn small" id="arrange-btn"></button>
-        <button type="button" class="btn small" id="arrange-reset" hidden></button></div>
+      <div class="arrange-row"><span class="arrange-hint" id="arrange-hint" hidden></span>
+        <button type="button" class="btn small" id="arrange-reset" hidden></button>
+        <button type="button" class="btn small" id="arrange-btn"></button></div>
     </div>
     <div id="services-page" hidden></div>
     <div id="detail" hidden></div>
@@ -84,8 +85,8 @@
     <div class="sheet-body" id="settings-body"></div>
   </dialog>
 
-  <script src="/static/app.js?v=0.2.9"></script>
-  <script src="/static/sensors.js?v=0.2.9"></script>
-  <script src="/static/setup.js?v=0.2.9"></script>
+  <script src="/static/app.js?v=0.2.10"></script>
+  <script src="/static/sensors.js?v=0.2.10"></script>
+  <script src="/static/setup.js?v=0.2.10"></script>
 </body>
 </html>

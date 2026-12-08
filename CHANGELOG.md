@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.10-alpha – "Arrange" where you can find it
+
+- The Arrange button moved from the bottom of the start page to the top, with a short hint while arranging
+
 ## 0.2.9-alpha – app lock and "when to ask"
 
 - App lock: with two-factor and a passkey set up, opening the app asks for Face ID (configurable, enforced by the server)

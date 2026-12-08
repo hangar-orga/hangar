@@ -908,7 +908,9 @@ dialog.sheet::backdrop { background: rgba(0,0,0,.32); -webkit-backdrop-filter: b
 /* ---------------------------------------------------------------- Einklappen und Anordnen */
 #overview { display: flex; flex-direction: column; }
 #overview > section { min-width: 0; }
-#overview > .arrange-row { order: 99; display: flex; gap: 8px; justify-content: center; margin-top: 22px; }
+#overview > .arrange-row { order: -1; display: flex; gap: 8px; justify-content: flex-end; align-items: center; margin: 12px 0 -14px; }
+body.arranging #overview > .arrange-row { position: sticky; top: var(--appbar-h, 0px); z-index: 4; padding: 8px 0; margin-bottom: 0; background: var(--bg); }
+.arrange-hint { margin-right: auto; font-size: 12px; color: var(--text-secondary); line-height: 1.35; }
 .sec-toggle { background: none; border: 0; padding: 6px 0; cursor: pointer; display: flex; align-items: center; gap: 8px; color: var(--text-secondary); }
 .sec-toggle h2 { margin: 0; }
 .sec-toggle::after { content: "›"; font-size: 17px; line-height: 1; transform: rotate(90deg); transition: transform .18s; }
