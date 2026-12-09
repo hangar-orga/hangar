@@ -97,7 +97,7 @@ def test_http_agent_upgraded_to_https_without_sending_token(tmp_path, pins):
     url = f"http://127.0.0.1:{srv.server_address[1]}"
     assert asyncio.run(tlspin.agent_base(url)).startswith("https://")
     r = asyncio.run(tlspin.agent_request(url, "GET", "/agent/stats", "geheim"))
-    assert r.status_code == 200 and _Handler.seen_tokens == ["geheim"]
+    assert r.status_code == 200 and _Handler.seen_tokens == [tlspin.derive_token("geheim", url)]
     srv.shutdown()
     srv.server_close()
 

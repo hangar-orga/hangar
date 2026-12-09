@@ -173,7 +173,7 @@ async def _job(name, target, url, token, pem, command, poke):
                 return
         deadline = time.time() + WAIT_SECONDS
         while time.time() < deadline:
-            if await agent_answers(url, token, job["id"], pem):
+            if await agent_answers(url, tlspin.derive_token(token, url), job["id"], pem):
                 await _finish(name, url, token, pem, poke)
                 job.update(state="done", error=None)
                 return
@@ -200,7 +200,8 @@ async def start_install(name, actions, lang, token, poke):
     system = setup.system_from(kv)
     install_id = secrets.token_hex(8)
     tls = run.make_cert()
-    stage = await _upload(target, bundle(token, actions, install_id, lang, tls))
+    agent_url_ = agent_url(entry["address"])
+    stage = await _upload(target, bundle(tlspin.derive_token(token, agent_url_), actions, install_id, lang, tls))
     script = f"sh {stage}/install-agent.sh"
     # Selbst ausführen nur, wenn dafür niemand etwas eintippen muss (Docker-Installation fragt nach)
     auto = (system["root"] or system["sudo_nopw"]) and system["docker"] and system["compose"]

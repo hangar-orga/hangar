@@ -265,6 +265,7 @@ class AuthStore:
 # ---------------------------------------------------------------- Hilfen für Anfragen
 SETUP_TOKEN_REQUIRED = os.environ.get("SETUP_TOKEN_REQUIRED", "1") != "0"
 TRUSTED_PROXIES = {p.strip() for p in os.environ.get("TRUSTED_PROXIES", "").split(",") if p.strip()}
+_fails_lock = threading.Lock()
 _fails = {}  # Absender -> (Anzahl, gesperrt bis); "*" = alle zusammen
 
 
@@ -282,7 +283,8 @@ def _client(request):
 def _check_lock(request):
     now = time.time()
     for key in (_client(request), "*"):
-        n, until = _fails.get(key, (0, 0))
+        with _fails_lock:
+            n, until = _fails.get(key, (0, 0))
         if until > now:
             raise HTTPException(429, f"Zu viele Fehlversuche. Bitte in {int(until - now) + 1} s erneut versuchen.")
 
@@ -292,6 +294,12 @@ LOCKOUTS = []  # Absender, die gerade gesperrt wurden (holt sich die Benachricht
 
 def _fail(request):
     ip = _client(request)
+    with _fails_lock:
+        _fail_locked(ip)
+    log.warning("Fehlgeschlagene Anmeldung von %s (%d)", ip, _fails[ip][0])
+
+
+def _fail_locked(ip):
     if len(_fails) > 2000:   # gefälschte Absender dürfen den Speicher nicht füllen
         now = time.time()
         for k in [k for k, (_, u) in _fails.items() if k != "*" and u < now]:
@@ -305,11 +313,11 @@ def _fail(request):
             LOCKOUTS.append(ip)
             del LOCKOUTS[:-5]
         _fails[key] = (n, time.time() + LOCK_SECONDS if n >= limit else 0)
-    log.warning("Fehlgeschlagene Anmeldung von %s (%d)", ip, _fails[ip][0])
 
 
 def _ok(request):
-    _fails.pop(_client(request), None)
+    with _fails_lock:
+        _fails.pop(_client(request), None)
 
 
 def _https_origin(request):

@@ -131,16 +131,28 @@ def _create_body(info, image_ref, netmode=None):
     return body, extra
 
 
-def _wait_running(c, cid, seconds=20):
+def _wait_running(c, cid, seconds=20, health_seconds=90):
     end = time.time() + seconds
     while time.time() < end:
         st = _check(c.get(f"http://docker/containers/{cid}/json")).json()["State"]
         if st.get("Status") in ("exited", "dead"):
             raise RuntimeError(f"Der neue Container beendete sich sofort (Exit-Code {st.get('ExitCode')}).")
+        if (st.get("Health") or {}).get("Status") == "unhealthy":
+            raise RuntimeError("Der neue Container ist laut Healthcheck nicht gesund.")
         time.sleep(1.5)
     st = _check(c.get(f"http://docker/containers/{cid}/json")).json()["State"]
     if not st.get("Running") or st.get("Restarting"):
         raise RuntimeError("Der neue Container läuft nicht stabil.")
+    if st.get("Health"):  # Healthcheck vorhanden: auf "healthy" warten, sonst zurückrollen
+        end = time.time() + health_seconds
+        while time.time() < end:
+            h = (_check(c.get(f"http://docker/containers/{cid}/json")).json()["State"].get("Health") or {}).get("Status")
+            if h == "healthy":
+                return
+            if h == "unhealthy":
+                raise RuntimeError("Der neue Container ist laut Healthcheck nicht gesund.")
+            time.sleep(2)
+        raise RuntimeError("Der Healthcheck des neuen Containers wurde nicht rechtzeitig gesund.")
 
 
 def recreate(c, info, image_ref, netmode=None):
