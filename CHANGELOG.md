@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.2.13-alpha – agent tested on many systems
+
+The agent was installed from the assistant on Debian 12 and 13, Ubuntu 22.04 and 24.04, Fedora 44, AlmaLinux 9,
+Arch, openSUSE Leap 15.6, Alpine 3.25 and Kali 2026.3 (all as VMs under Proxmox). Home Assistant OS and LibreELEC were
+added as watch-only or SSH devices. Problems found and fixed:
+
+- Fixed: the agent installer stopped on systems that `get.docker.com` does not know (Arch, openSUSE, Alpine, Kali). It
+  now falls back to the distribution's Docker packages (apt, dnf, pacman, zypper, apk) and starts the service
+- Fixed: on Kali the official Docker script left a broken package source behind, which made every later `apt update`
+  fail. The leftover is removed before the fallback; package installs no longer ask questions (debconf)
+- Fixed: Alpine has `doas` instead of `sudo`. Hangar now detects it and shows `doas` in the command to paste
+- Known limit: Batocera did not start in a Proxmox VM (black screen, no network), so it was not tested.
+  LibreELEC cannot run Docker; the installer says so and stops cleanly
+
 ## 0.2.12-alpha – fixes from a fresh install
 
 Found by installing Hangar from scratch on a clean Debian VM and trying everything:

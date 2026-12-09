@@ -101,11 +101,20 @@ Proxmox braucht keinen Agent, weil Hangar mit seiner API spricht. Hangar ist fü
 
 Hangar läuft in Docker auf 64-Bit-Linux (arm64 / x86-64).
 
-| System | Stand |
-|---|---|
-| Raspberry Pi OS, Debian | im täglichen Einsatz |
-| Ubuntu Server, Fedora, openSUSE, Alpine | Installer im Probelauf und Paketnamen geprüft, komplette Installation noch nicht getestet |
-| Arch und Verwandte | Installer-Weg nur nachgestellt |
+| System | Dashboard | Agent |
+|---|---|---|
+| Raspberry Pi OS, Debian 13 | im täglichen Einsatz / getestet | getestet |
+| Debian 12, Ubuntu 22.04 und 24.04, Fedora 44, AlmaLinux 9, Arch, openSUSE Leap 15.6, Alpine 3.25, Kali 2026.3 | nur Installer-Probelauf | getestet (siehe unten) |
+| Home Assistant OS, LibreELEC, Batocera | nicht möglich (Appliance-Systeme ohne Docker) | nicht möglich; nur beobachten (Home Assistant OS und LibreELEC geprüft) |
+
+**So wurde der Agent getestet.** Jedes System wurde als frische VM unter Proxmox VE 9.3.1 aufgesetzt (Cloud-Image oder
+VM-Image des Herstellers, 1 bis 1,5 GB RAM, ohne Docker, ohne Zusätze). Hangar 0.2.12 auf Debian 13 hat die VM mit
+Benutzername und Passwort aufgenommen und den Agent mit dem Befehl des Assistenten installiert. Die Docker-Fragen wurden
+mit Ja beantwortet, Tailscale wurde nicht installiert. Danach musste der Agent CPU, Speicher und Container melden und die
+Rechte für Container und Neustart mussten erscheinen. Ergebnis: Alle Systeme der Tabelle haben bestanden. Docker kam auf
+Debian, Ubuntu, Fedora und AlmaLinux von get.docker.com, auf Arch, openSUSE, Alpine und Kali aus den Paketen der
+Distribution. Keines dieser Systeme läuft hier auf echter Hardware, getestet wurde nur als VM. Einzelheiten und die
+gefundenen Probleme stehen im [CHANGELOG](CHANGELOG.md).
 
 Neustart / Herunterfahren braucht systemd (auf Alpine nicht vorhanden, die Knöpfe sind dort ausgeblendet). Rückmeldungen
 von anderen Systemen sind willkommen.

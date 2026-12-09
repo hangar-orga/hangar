@@ -124,6 +124,8 @@ install_docker() {
                    if ! run sh -c "curl -fsSL https://get.docker.com | $SUDO sh"; then
                      warn "Das offizielle Skript kennt dieses System nicht – versuche die Pakete der Distribution." \
                           "The official script does not know this system - trying the distribution's packages."
+                     # das Skript lässt auf unbekannten Debian-Ablegern (z. B. Kali) eine kaputte Paketquelle zurück
+                     [ "$PM" = apt ] && run $SUDO rm -f /etc/apt/sources.list.d/docker.list /etc/apt/keyrings/docker.asc
                      case "$PM" in
                        apt) pkg_install docker.io && { pkg_install docker-compose-v2 || pkg_install docker-compose; } ;;
                        dnf) pkg_install moby-engine docker-compose ;;

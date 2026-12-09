@@ -339,3 +339,11 @@ def test_switched_off_messages_point_to_the_assistant():
     from app import i18n
     de = "Wake-on-LAN ist ausgeschaltet. Einschalten unter Einstellungen → Einrichtung → Selbsttest."
     assert "config.yml" not in de and i18n.to_en(de) == "Wake-on-LAN is switched off. Turn it on under Settings → Setup → Self-test."
+
+
+def test_doas_is_used_when_there_is_no_sudo():
+    target = {"user": "alex", "host": "192.168.178.80", "port": 22}
+    alpine = setup.system_from({"pm": "apk", "doas": "1"})
+    assert alpine["doas_nopw"]
+    assert setup.remote_command(target, alpine, "sh /x") == 'ssh -t alex@192.168.178.80 "doas sh -c \'sh /x\'"'
+    assert setup.root_command(setup.system_from({"pm": "apk"}), "sh /x") == "su - -c 'sh /x'"

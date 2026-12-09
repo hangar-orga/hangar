@@ -695,6 +695,7 @@ V=""; has systemd-detect-virt && V=$(systemd-detect-virt 2>/dev/null)
 kv virt "$V"
 for p in apt-get dnf pacman zypper apk; do if has "$p"; then kv pm "$p"; break; fi; done
 kv has_sudo "$(has sudo && echo 1 || echo 0)"
+kv doas "$(has doas && doas -n true >/dev/null 2>&1 && echo 1 || echo 0)"   # Alpine: doas statt sudo
 kv sudo_group "$(id -nG 2>/dev/null | tr ' ' '\n' | grep -qxE 'sudo|wheel' && echo 1 || echo 0)"
 kv home "$HOME"
 kv compose "$(has docker && docker compose version >/dev/null 2>&1 && echo 1 || echo 0)"
@@ -759,7 +760,7 @@ def caps_from_ssh(kv):
 def system_from(kv):
     """Eckdaten des Geräts aus dem Prüfskript (für Befehle und Agent-Installation)."""
     return {"root": kv.get("root") == "1", "sudo_nopw": kv.get("sudo") == "1", "has_sudo": kv.get("has_sudo") == "1",
-            "sudo_group": kv.get("sudo_group") == "1", "pm": kv.get("pm") or "", "home": kv.get("home") or "",
+            "doas_nopw": kv.get("doas") == "1", "sudo_group": kv.get("sudo_group") == "1", "pm": kv.get("pm") or "", "home": kv.get("home") or "",
             "docker": kv.get("docker") in ("1", "2", "3"), "compose": kv.get("compose") == "1" or kv.get("docker") in ("2", "3"),
             "pveum": kv.get("pveum") == "1"}
 
@@ -778,6 +779,8 @@ def root_command(system, script):
         return script
     if system.get("has_sudo") and (system.get("sudo_nopw") or system.get("sudo_group")):
         return f"sudo {script}"
+    if system.get("doas_nopw"):
+        return f"doas sh -c '{script}'"
     return f"su - -c '{script}'"     # "-": mit roots Suchpfad, sonst fehlt auf Debian /usr/sbin
 
 
