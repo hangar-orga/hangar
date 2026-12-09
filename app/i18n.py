@@ -3,6 +3,10 @@ asks for it (header X-Lang: en). Patterns are matched in order; {0}, {1} … tak
 import re
 
 _RULES = [
+    (r"Updates sind auf keinem Host erlaubt\. Agents brauchen.*", "Updates are not allowed on any host. Agents need AGENT_ACTIONS=updates and a rebuilt Hangar (0.2.16 or newer)."),
+    (r"Nichts zu aktualisieren: Auf den erlaubten Hosts.*", "Nothing to update: the allowed hosts have no containers except Hangar itself (update that with your deploy)."),
+    (r"Es läuft schon ein Update\.", "An update is already running."),
+    (r"Updates sind ausgeschaltet\..*", "Updates are off. Turn them on under Settings → Features."),
     (r"Zu viele Fehlversuche\. Bitte in (\d+) s erneut versuchen\.", "Too many failed attempts. Try again in {0} s."),
     (r"Bitte zur Bestätigung erneut anmelden\.", "Please sign in again to confirm."),
     (r"nicht angemeldet", "not signed in"),
