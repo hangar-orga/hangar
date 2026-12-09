@@ -555,7 +555,8 @@ def _tool_scan(net, iface):
 
 def _rdns(ip):
     try:
-        return socket.gethostbyaddr(ip)[0]
+        name = socket.gethostbyaddr(ip)[0].strip().strip(".")     # manche Router antworten nur mit "."
+        return name or None
     except (OSError, UnicodeError):
         return None
 

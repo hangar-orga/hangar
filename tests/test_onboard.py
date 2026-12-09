@@ -326,3 +326,16 @@ def test_config_yml_can_add_sensors_to_the_assistants_proxmox(tmp_path, monkeypa
     assert cfg["features"]["smart_tests"] is True
     full = setup.merge_config({"proxmox": {"url": "https://x:8006", "token_id": "a@pve!b", "token_secret": "c"}})
     assert full["proxmox"]["url"] == "https://x:8006" and full["_setup"]["proxmox_locked"] is True
+
+
+def test_scan_name_is_none_when_the_router_only_answers_with_a_dot(monkeypatch):
+    monkeypatch.setattr(setup.socket, "gethostbyaddr", lambda ip: (".", [], [ip]))
+    assert setup._rdns("192.168.178.5") is None
+    monkeypatch.setattr(setup.socket, "gethostbyaddr", lambda ip: ("nas.fritz.box.", [], [ip]))
+    assert setup._rdns("192.168.178.6") == "nas.fritz.box"
+
+
+def test_switched_off_messages_point_to_the_assistant():
+    from app import i18n
+    de = "Wake-on-LAN ist ausgeschaltet. Einschalten unter Einstellungen → Einrichtung → Selbsttest."
+    assert "config.yml" not in de and i18n.to_en(de) == "Wake-on-LAN is switched off. Turn it on under Settings → Setup → Self-test."

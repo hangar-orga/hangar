@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.12-alpha – fixes from a fresh install
+
+Found by installing Hangar from scratch on a clean Debian VM and trying everything:
+
+- Fixed: the totals at the top of the start page ("CPU total", "RAM total") were empty when Hangar runs inside a VM
+  and Proxmox is not connected
+- Fixed: devices without a name showed "." in the network scan
+- Fixed: "switched off" messages for Wake-on-LAN, restart and terminal pointed to `config.yml`; they now say where
+  to turn the feature on in the assistant
+
 ## 0.2.11-alpha – guided setup for every device
 
 - Adding a device starts with "What is this?" (Linux, Proxmox, watch only). The sign-in is explained, mistakes are

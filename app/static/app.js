@@ -621,7 +621,9 @@ function buildMachines(d) {
   return { list, byId, alias };
 }
 const isTop = (m) => !m.parent;
-const isPhysical = (m) => m.kind === "node" || m.kind === "group" || m.kind === "device" || (!m.parent && m.kind === "host" && !(m.host.online && m.host.stats.virtual));
+// Eine VM zählt nur dann nicht als eigene Maschine, wenn Proxmox sie ohnehin liefert (sonst wären die Summen leer)
+const isPhysical = (m) => m.kind === "node" || m.kind === "group" || m.kind === "device"
+  || (!m.parent && m.kind === "host" && !(m.host.online && m.host.stats.virtual && M.list.some((x) => x.kind === "node")));
 const href = (m) => `#/m/${encodeURIComponent(m.id)}`;
 const histKey = (m) => (m.kind === "device" ? null : m.host ? m.host.name : m.kind === "node" ? `pve:${m.node.name}` : `vm:${m.parent.node.name}:${m.guest.vmid}`);
 function online(m) {

@@ -745,7 +745,7 @@ if MODE == "dashboard":
     @app.post("/api/power/wol/detect")
     async def wol_detect(body: PowerReq):
         if not _feats().get("wol") and not DEMO:
-            raise HTTPException(403, "Wake-on-LAN ist in config.yml aus (features.wol).")
+            raise HTTPException(403, "Wake-on-LAN ist ausgeschaltet. Einschalten unter Einstellungen → Einrichtung → Selbsttest.")
         if DEMO:
             entry = {"mac": "a8:a1:59:12:34:56", "ip": "192.168.178.5", "broadcast": "192.168.178.255", "detected": int(time.time())}
         else:
@@ -789,7 +789,7 @@ if MODE == "dashboard":
         if DEMO:
             return {"ok": True, "demo": True}
         if not _feats().get("power_actions"):
-            raise HTTPException(403, "Neustart/Herunterfahren ist in config.yml aus (features.power_actions).")
+            raise HTTPException(403, "Neustart/Herunterfahren ist ausgeschaltet. Einschalten unter Einstellungen → Einrichtung → Selbsttest.")
         pve = (state.cfg or {}).get("proxmox")
         try:
             if kind == "node":
@@ -892,7 +892,7 @@ if MODE == "dashboard":
 
     def terminal_target(mid):
         if not _feats().get("terminal") and not (DEMO and _feats().get("terminal") is not False):
-            raise HTTPException(403, "Terminal ist in config.yml aus (features.terminal).")
+            raise HTTPException(403, "Das Terminal ist ausgeschaltet. Einschalten unter Einstellungen → Einrichtung → Selbsttest.")
         tg = next((x for x in terminal_targets() if x["machine"] == mid), None)
         if not tg:
             raise HTTPException(404, "Für diese Maschine ist kein SSH-Zugang eingetragen (ssh: {user: …}).")
