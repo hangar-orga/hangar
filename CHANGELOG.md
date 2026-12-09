@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.19-alpha – one token per agent
+
+- **Changed:** every agent now gets its own token, derived (HMAC-SHA256) from the dashboard's `AGENT_TOKEN` and the agent's
+  address. A taken-over agent can no longer talk to any other agent. Agents installed with the wizard from this version on
+  get theirs automatically. Older agents keep working: the dashboard tries the own token first and, only for agents that
+  never answered to it, the old one. Set `AGENT_LEGACY_TOKEN=0` once all agents are re-installed to switch that off
+- Fixed: service checks no longer follow redirects (blind SSRF to internal addresses)
+- Fixed: the sign-in lock counter is thread-safe
+- Fixed: a container update is rolled back when its health check reports `unhealthy` or does not turn `healthy` within 90 s
+- Tests: `tests/test_hardening_0219.py`; verified on a fresh Debian 13 VM (145 tests, real agents with own/old token, real Docker health checks)
+
 ## 0.2.18-alpha – security release
 
 Fixes from a security review (login bypass, token leaks, update channel, hardening). **Behaviour changes are marked.** After updating: rebuild the dashboard, then update the agents.

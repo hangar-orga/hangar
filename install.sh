@@ -286,7 +286,8 @@ if [ ! -f .env ]; then
   TOKEN=$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')
   if [ -z "$DRY" ]; then
     ( umask 077; cat > .env <<ENV
-# Created by install.sh. Other machines running the Hangar agent need the same AGENT_TOKEN.
+# Created by install.sh. This is the dashboard's master key: every agent gets its own token derived from it
+# (the install wizard does that for you). Do not copy this value to other machines.
 AGENT_TOKEN=$TOKEN
 HANGAR_PORT=${HANGAR_PORT:-8080}
 AGENT_ACTIONS=

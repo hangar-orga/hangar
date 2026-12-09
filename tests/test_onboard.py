@@ -158,7 +158,8 @@ def test_guided_agent_install_end_to_end(env, monkeypatch):
     for f in ("app/main.py", "Dockerfile", "docker-compose.agent.yml", "requirements.txt", "install-agent.sh"):
         assert os.path.isfile(f"{stage}/{f}"), f
     agent_env = dict(line.split("=", 1) for line in open(f"{stage}/agent.env").read().split("\n") if "=" in line)
-    assert agent_env["AGENT_TOKEN"] == "test-token-123" and agent_env["AGENT_ACTIONS"] == "containers"
+    assert agent_env["AGENT_TOKEN"] != "test-token-123" and len(agent_env["AGENT_TOKEN"]) >= 32   # eigenes Token, nicht der Hauptschlüssel
+    assert agent_env["AGENT_ACTIONS"] == "containers"
 
     # Das Installationsskript so ausführen, wie root es täte (docker ist eine Attrappe)
     script(f"{device.bin}/id", 'echo 0\n')

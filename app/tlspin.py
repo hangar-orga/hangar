@@ -6,7 +6,9 @@ zeigt, noch bevor ein Token gesendet wird. Wer sich im Netz dazwischenschaltet, 
 Ändert sich das Zertifikat absichtlich (Neuinstallation), bestätigt man es im Einrichtungsassistenten neu.
 """
 import asyncio
+import base64
 import hashlib
+import hmac
 import json
 import logging
 import os
@@ -196,11 +198,67 @@ def agent_probe_reset(url):
     _tls_probe.pop(url.rstrip("/"), None)
 
 
+AGENT_PORT = 8765
+LEGACY_FILE = os.environ.get("AGENT_DERIVED_FILE", "/data/agent-derived.json")
+_derived_ok = None       # Agents, die schon ihr eigenes Token kennen -> nie wieder das Hauptnummer-Token senden
+
+
+def agent_key(url):
+    p = urlparse(url.rstrip("/"))
+    return f"{(p.hostname or '').lower()}:{p.port or AGENT_PORT}"
+
+
+def derive_token(master, url):
+    """Eigenes Token je Agent, abgeleitet aus dem Hauptschlüssel (AGENT_TOKEN) des Dashboards und der Agent-Adresse.
+    Auf dem Agent liegt nur dieses abgeleitete Token: Wer einen Agent übernimmt, kann damit keinen anderen ansprechen."""
+    if not master:
+        return ""
+    mac = hmac.new(master.encode(), b"hangar-agent-token-v1|" + agent_key(url).encode(), hashlib.sha256).digest()
+    return base64.urlsafe_b64encode(mac).decode().rstrip("=")
+
+
+def _load_derived():
+    global _derived_ok
+    if _derived_ok is None:
+        try:
+            with open(LEGACY_FILE) as f:
+                _derived_ok = set(json.load(f))
+        except (OSError, ValueError):
+            _derived_ok = set()
+    return _derived_ok
+
+
+def _mark_derived(key):
+    ok = _load_derived()
+    if key in ok:
+        return
+    ok.add(key)
+    try:
+        fd = os.open(LEGACY_FILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w") as f:
+            json.dump(sorted(ok), f)
+    except OSError:
+        pass
+
+
+def legacy_allowed(url):
+    """Ältere Agents (vor 0.2.19) kennen nur das Hauptschlüssel-Token. Solange ein Agent noch nie mit seinem eigenen
+    Token geantwortet hat, versucht Hangar es danach einmal mit dem alten. AGENT_LEGACY_TOKEN=0 schaltet das ab."""
+    return os.environ.get("AGENT_LEGACY_TOKEN", "1") != "0" and agent_key(url) not in _load_derived()
+
+
 async def agent_request(url, method, path, token, timeout=5, **kw):
+    """token ist das Hauptschlüssel-Token des Dashboards; gesendet wird das für diesen Agent abgeleitete."""
     base = await agent_base(url)
+    own = derive_token(token, url)
     try:
         async with await client(base, timeout=timeout) as c:
-            return await c.request(method, base + path, headers={"X-Agent-Token": token}, **kw)
+            r = await c.request(method, base + path, headers={"X-Agent-Token": own}, **kw)
+            if r.status_code == 401 and token and legacy_allowed(url):
+                r = await c.request(method, base + path, headers={"X-Agent-Token": token}, **kw)
+            elif r.status_code < 400 and token:
+                _mark_derived(agent_key(url))
+            return r
     except httpx.HTTPError:
         agent_probe_reset(url)   # vielleicht wurde der Agent gerade auf HTTPS umgestellt
         raise

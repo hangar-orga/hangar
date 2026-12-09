@@ -357,7 +357,7 @@ class State:
         hosts_cfg = self.cfg.get("hosts", [])
         devs_cfg = self.cfg.get("devices") or []
         # Dienst-Checks und Steckdosen ohne Token: hier reicht "antwortet etwas". Alles mit Token läuft über tlspin.
-        async with httpx.AsyncClient(verify=False, follow_redirects=True) as client:  # nosec B501
+        async with httpx.AsyncClient(verify=False, follow_redirects=False) as client:  # nosec B501  keine Weiterleitungen: sonst Blind-SSRF auf interne Ziele
             host_res, pve_res, svc_res, dev_res = await asyncio.gather(
                 asyncio.gather(*(fetch_host(client, h) for h in hosts_cfg), return_exceptions=True),
                 asyncio.gather(fetch_proxmox(self.cfg), return_exceptions=True),
@@ -372,7 +372,7 @@ class State:
                         for h, r in zip(hosts_cfg, host_res)]
                 auto = autoservices.discover(seen, self.cfg.get("services", []), asup["hidden"])
         if auto:
-            async with httpx.AsyncClient(verify=False, follow_redirects=True) as client:  # nosec B501
+            async with httpx.AsyncClient(verify=False, follow_redirects=False) as client:  # nosec B501  keine Weiterleitungen: sonst Blind-SSRF auf interne Ziele
                 svc_res = list(svc_res) + list(await asyncio.gather(*(check_service(client, s) for s in auto)))
         dev_web = await asyncio.gather(*(netinfo.web_ports(d.get("lan_ip") or d.get("address")) for d in devs_cfg),
                                        return_exceptions=True)
