@@ -1103,3 +1103,12 @@ dialog.sheet form.sheet-body.auth-card.flat { padding: 6px 18px 18px; }
 .upd-log-row:first-child { border-top: 0; }
 .upd-log-row > span { white-space: nowrap; font-size: 12px; }
 .upd-good { color: var(--good-ink, #43b581); }
+
+/* automatisch erkannte Dienste */
+.svc-auto { margin-bottom: 14px; }
+.svc-auto-act { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.svc.auto { position: relative; }
+.svc-hide { position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; display: grid; place-items: center; border: 0; border-radius: 8px;
+  background: transparent; color: var(--text-secondary); cursor: pointer; }
+.svc-hide svg { width: 14px; height: 14px; }
+.svc-hide:hover { background: var(--surface-2); }

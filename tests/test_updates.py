@@ -118,3 +118,17 @@ def test_auto_items_only_selected_and_allowed():
 def test_settings_validation():
     with pytest.raises(ValueError):
         updates.save_settings(True, "25:99", {}, False)
+
+
+def test_autoservices_discover(tmp_path, monkeypatch):
+    from app import autoservices
+    hosts = [{"name": "pi", "online": True, "stats": {
+        "ips": [{"ip": "100.1.1.1", "kind": "tailscale"}, {"ip": "192.168.1.5", "kind": "lan"}],
+        "web": [{"port": 8123, "scheme": "http", "title": "Home Assistant"}, {"port": 9000, "scheme": "https", "title": "Portainer"},
+                {"port": 8080, "scheme": "http", "title": ""}, {"port": 7000, "scheme": "http", "title": "mine"}],
+        "containers": [{"name": "jellyfin", "ports": [{"public": 8123}], "web": []},
+                       {"name": "hangar", "protected": True, "ports": [{"public": 8080}], "web": []}]}},
+        {"name": "off", "online": False, "stats": None}]
+    found = autoservices.discover(hosts, [{"name": "P", "url": "https://192.168.1.5:9000"}], hidden=["http://192.168.1.5:7000"])
+    assert [(s["name"], s["url"]) for s in found] == [("jellyfin", "http://192.168.1.5:8123")]   # config.yml wins, hidden, protected skipped
+    assert "services:" in autoservices.yaml_of(found) and "jellyfin" in autoservices.yaml_of(found)
