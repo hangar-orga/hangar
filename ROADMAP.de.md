@@ -14,8 +14,9 @@ Tester entscheiden. English version: [ROADMAP.md](ROADMAP.md)
 ## Später
 - **Backup-Überwachung:** letztes erfolgreiches Proxmox-Backup und fehlgeschlagene Läufe (nur überwachen, kein eigener
   Backup-Dienst)
-- **Update-Zentrale:** zuerst nur *anzeigen*, welche Updates es für Container, Linux und Proxmox gibt. Installieren braucht
-  weitreichende root-Rechte und kommt erst mit einem Entwurf, bei dem der Helfer klein bleibt
+- **Update-Zentrale, Teil 2:** Container- und Agent-Updates gibt es (0.2.16); es fehlt noch das *Anzeigen* ausstehender
+  Updates für Linux-Pakete und Proxmox. Installieren braucht weitreichende root-Rechte und kommt erst mit einem Entwurf,
+  bei dem der Helfer klein bleibt
 - **Energie-Dashboard:** Verbrauchsverlauf und Kosten mit deinem eigenen Preis pro kWh. Keine Standortabfrage, kein
   Tracking. Echte Werte brauchen eine Messsteckdose (beim Raspberry Pi sind sie geschätzt)
 - **Eigene Agent-Tokens pro Host** (siehe [SECURITY.de.md](SECURITY.de.md))

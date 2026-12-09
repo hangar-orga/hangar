@@ -1,0 +1,45 @@
+name: Bug report / Fehlerbericht
+description: Something does not work (English or German is fine)
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for trying Hangar, it is an experimental project and every report helps.
+        **Please remove tokens, passwords and public IPs from anything you paste.** Never post your `.env`.
+  - type: input
+    id: version
+    attributes:
+      label: Hangar version
+      description: Shown on the Updates tab ("Hangar 0.2.x")
+      placeholder: "0.2.17"
+    validations: {required: true}
+  - type: dropdown
+    id: part
+    attributes:
+      label: Which part?
+      options: [Dashboard, Agent on another host, Setup assistant / install script, Sensors (Proxmox), Updates, Speed tests, Terminal, Notifications, Phone app / widgets, Other]
+    validations: {required: true}
+  - type: input
+    id: system
+    attributes:
+      label: System
+      description: Host OS / hardware, Docker version, browser or phone (e.g. "Debian 13 on a Pi 4, Docker 29, iPhone Safari")
+    validations: {required: true}
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: Screenshots are welcome (check them for private data first).
+    validations: {required: true}
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to reproduce
+      placeholder: "1. Open the Updates tab\n2. …"
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: "`docker compose logs --tail 100 dashboard` (or `agent` / `helper`). Remove secrets first."
+      render: text

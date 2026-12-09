@@ -24,13 +24,16 @@ Helfer hat ihn, und er versteht genau diese Anfragen:
   Mounts oder sonstigen Labels)
 - Docker-Version
 - Container starten / stoppen / neu starten: nur wenn erlaubt (`HELPER_ACTIONS`), nie Hangars eigene Container
+- Container aktualisieren (`updates`, aus, solange nicht erlaubt): dasselbe Image neu ziehen und *denselben Container mit seiner
+  eigenen Konfiguration* neu anlegen (bei Fehler zurückgerollt, nie Hangars eigene Container, nie Images mit festem Digest).
+  Das ist die einzige Stelle, an der der Helfer Container anlegt, deshalb ist es eine eigene Berechtigung
 - Host neu starten / herunterfahren: nur wenn erlaubt
 - CPU-Energiezähler lesen (RAPL)
 
-Alles andere gibt es im Helfer nicht: Container anlegen, exec, Images, Volumes, Dateien aus Containern holen,
+Alles andere gibt es im Helfer nicht: andere oder neue Container starten, exec, andere Images, Volumes, Dateien aus Containern holen,
 Container inspizieren. Siehe `app/helper.py`.
 
-Auf dem Dashboard-Host erlaubt der Helfer standardmäßig `containers,power`. So funktionieren die Knöpfe, die du im
+Auf dem Dashboard-Host erlaubt der Helfer standardmäßig `containers,power,updates`. So funktionieren die Knöpfe, die du im
 Einrichtungsassistenten einschaltest. Die Knöpfe brauchen trotzdem `features.*` und die `actions` des Hosts in
 config.yml. Wer es enger will, setzt in der `.env` `HANGAR_HELPER_ACTIONS=` (nichts) oder `=containers`. Auf
 Agent-Hosts erlaubt der Helfer genau `AGENT_ACTIONS` (standardmäßig nichts).
@@ -116,3 +119,13 @@ Die Regeln setzt der Server durch. Die App-Sperre ist ein signiertes Cookie, das
 nicht offen war; ohne gibt es keine Daten. Entsperren zählt nicht als Bestätigung einer Aktion. Regeln, Zwei-Faktor
 und Passkeys zu ändern verlangt immer Passkey oder Passwort mit Code (ein Code allein reicht nicht). Bei „nur Passkey“
 bleibt für die App-Sperre Passwort mit Code als Rückweg. Das Widget-Token ist nicht betroffen (nur Lesen).
+
+## Agent-Updates schicken Code
+
+„Agent aktualisieren“ sendet den `app/`-Ordner des Dashboards an den Agent (`POST /agent/update`, Token, HTTPS mit dem
+gemerkten Zertifikat). Der Agent legt ihn in `/data/app-update` ab und startet damit neu. Wer Agent-Token und
+`AGENT_ACTIONS=updates` hat, kann also auf dem Agent-Host Code als unprivilegierter Benutzer ausführen (kein root, kein
+Docker-Socket). Standardmäßig ist das aus, es verlangt eine frische Anmeldung im Dashboard, der Agent nimmt nur einen
+reinen `app/`-Baum mit neuerer Version an, fällt auf das Image zurück, wenn der neue Code sich nicht importieren lässt,
+und aktualisiert nie den Helfer.
+
