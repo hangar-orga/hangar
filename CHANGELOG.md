@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.2.16-alpha – updates
+
+- New: "Updates" tab: update the Docker containers on all hosts and the Hangar agents, by hand (per container, "check
+  all", "update all") or automatically at a set time. Per container you choose whether it is updated automatically; the
+  schedule can be switched off. A history shows what happened; ntfy/webhook gets a summary of automatic runs
+- Containers are re-created with their own configuration (volumes incl. anonymous ones, networks, labels); on any error
+  the old container is restored. Containers that share another one's network (`network_mode: container:…`, e.g. behind
+  gluetun) are re-created with it. Hangar itself and images pinned by digest are skipped. New permission `updates`
+  (helper and agent, `AGENT_ACTIONS=updates`), asked for in the setup assistant and under Settings → Features
+- Agents report their version; "Update agent" pushes the current code and restarts the agent into it (no rebuild
+  needed). Agents older than 0.2.16 must be rebuilt once by hand; the helper is not updated this way
+- Changed: the dashboard host's helper allows `containers,power,updates` by default (copy the new docker-compose.yml)
+
 ## 0.2.15-alpha – speed tests
 
 - New: speed tests in the network tab: internet (download, upload, latency) and between Hangar and every agent host

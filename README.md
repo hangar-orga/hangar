@@ -232,7 +232,7 @@ hosts:
     ssh: { user: pi }              #     terminal access
 ```
 
-For agents, the second switch goes in that host's `.env`: `AGENT_ACTIONS=containers,power`.
+For agents, the second switch goes in that host's `.env`: `AGENT_ACTIONS=containers,power,updates`.
 Hangar never lets you stop its own container.
 
 ### Web interfaces on the network page

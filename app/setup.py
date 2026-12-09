@@ -47,11 +47,11 @@ DATA_DIR = os.path.dirname(os.environ.get("AUTH_FILE", "/data/auth.json")) or ".
 SETUP_FILE = os.environ.get("SETUP_FILE", os.path.join(DATA_DIR, "setup.json"))
 TAILSCALE_SOCKET = os.environ.get("TAILSCALE_SOCKET", "/var/run/tailscale/tailscaled.sock")
 MAX_DEVICES = 64
-WIZARD_FEATURES = ("container_actions", "wol", "power_actions", "terminal")
-LOCAL_ACTIONS = ("containers", "power")
+WIZARD_FEATURES = ("container_actions", "wol", "power_actions", "terminal", "updates")
+LOCAL_ACTIONS = ("containers", "power", "updates")
 # Unter Einstellungen > Funktionen abschaltbar (data/setup.json "modules"). Aus = nirgends zu sehen; Aktionen sind
 # dann auch serverseitig gesperrt, auch wenn config.yml sie erlaubt. Einschalten geht nie über config.yml hinaus.
-MODULES = ("container_actions", "wol", "power_actions", "terminal", "sensors", "smart", "energy", "network", "services")
+MODULES = ("container_actions", "wol", "power_actions", "terminal", "updates", "sensors", "smart", "energy", "network", "services")
 
 _lock = threading.Lock()
 
@@ -1173,7 +1173,7 @@ def make_router(state, auth_store, auth_enabled, agent_token_fn):
         has = {
             "container_actions": not cap_off(local, "docker") or any(h.get("agent") for h in cfg.get("hosts", [])),
             "wol": not cap_off(local, "wol"),
-            "power_actions": True, "terminal": True, "network": True,
+            "power_actions": True, "terminal": True, "network": True, "updates": not cap_off(local, "docker") or any(h.get("agent") for h in cfg.get("hosts", [])),
             "sensors": any((n.get("sensors") or {}).get("temps") or (n.get("sensors") or {}).get("fans") for n in nodes),
             "smart": any((n.get("sensors") or {}).get("disks") for n in nodes),
             "energy": any((h.get("stats") or {}).get("power") is not None for h in snap.get("hosts") or []),
@@ -1212,7 +1212,7 @@ def make_router(state, auth_store, auth_enabled, agent_token_fn):
             d.setdefault("modules", {})[body.key] = body.on
             if body.key in WIZARD_FEATURES:
                 d.setdefault("features", {})[body.key] = body.on
-                acts = {"container_actions": "containers", "power_actions": "power"}
+                acts = {"container_actions": "containers", "power_actions": "power", "updates": "updates"}
                 if body.key in acts:
                     loc = d.setdefault("local", {})
                     have = set(loc.get("actions") or [])
@@ -1278,7 +1278,7 @@ def make_router(state, auth_store, auth_enabled, agent_token_fn):
             loc = d.setdefault("local", {})
             if name:
                 loc["name"] = name
-            loc["actions"] = [a for a, f in (("containers", "container_actions"), ("power", "power_actions")) if feats.get(f)]
+            loc["actions"] = [a for a, f in (("containers", "container_actions"), ("power", "power_actions"), ("updates", "updates")) if feats.get(f)]
             if user:
                 loc["ssh"] = {"user": user, "port": port}
                 loc["check"] = check

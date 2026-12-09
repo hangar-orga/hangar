@@ -94,6 +94,16 @@ def main():
     elif mode == "agent":
         print("WARNUNG: Agent ohne HTTPS (AGENT_TLS=0). Das Token geht im Klartext übers Netz - nur hinter Tailscale "
               "oder zum Testen verwenden.", flush=True)
+    if mode == "agent":      # neuerer Code aus einem Update vom Dashboard (siehe selfupdate.py)
+        try:
+            from . import selfupdate, version
+            ov = selfupdate.pick_overlay(version.VERSION)
+        except Exception as e:  # noqa: BLE001  nie am Update scheitern
+            print("Hangar: Code-Update übersprungen:", repr(e), flush=True)
+            ov = None
+        if ov:
+            args += ["--app-dir", ov]
+            print(f"Hangar: starte mit Code aus {ov}", flush=True)
     drop_root()
     sys.stdout.flush()
     os.execvp("uvicorn", args)

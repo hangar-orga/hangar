@@ -9,7 +9,7 @@ const I18N = {
   de: {
     loading: "lädt …", asOf: "Stand {time}", unreachableRetry: "Dashboard nicht erreichbar, versuche es erneut …",
     modTitle: "Funktionen", modText: "Was du ausschaltest, verschwindet auf allen Geräten. Was dein System nicht kann, steht hier gar nicht.",
-    mod_container_actions: "Container starten und stoppen", mod_wol: "Wake-on-LAN", mod_power_actions: "Neustart und Herunterfahren",
+    mod_container_actions: "Container starten und stoppen", mod_wol: "Wake-on-LAN", mod_power_actions: "Neustart und Herunterfahren", mod_updates: "Updates",
     mod_terminal: "Terminal", mod_sensors: "Temperaturen und Lüfter", mod_smart: "Festplatten (SMART)", mod_energy: "Stromverbrauch",
     mod_network: "Seite „Netzwerk“", mod_services: "Dienste",
     arrange: "Anordnen", arrangeHint: "Mit den Pfeilen verschieben, Überschrift antippen klappt ein.", arrangeDone: "Fertig", arrangeReset: "Zurücksetzen", moveUp: "Nach vorne", moveDown: "Nach hinten",
@@ -23,7 +23,7 @@ const I18N = {
     polHint: "„Automatisch“ sperrt die App mit Face ID, sobald Zwei-Faktor und ein Passkey eingerichtet sind. Beim Ändern dieser Regeln wird immer Face ID oder Passwort mit Code verlangt, so kannst du dich nicht aussperren.",
     polNoPasskey: "Face ID ist noch nicht wählbar: Dafür unter „Passkeys“ zuerst einen anlegen (geht nur über eine HTTPS-Adresse).",
     textSize: "Schriftgröße", colors: "Farben", size_s: "Klein", size_m: "Normal", size_l: "Groß", size_xl: "Sehr groß",
-    overview: "Übersicht", services: "Dienste", network: "Netzwerk", refresh: "Aktualisieren", pullRefresh: "Loslassen zum Aktualisieren",
+    overview: "Übersicht", services: "Dienste", network: "Netzwerk", updates: "Updates", refresh: "Aktualisieren", pullRefresh: "Loslassen zum Aktualisieren",
     err_timeout: "antwortet nicht (Zeitüberschreitung)", err_unreachable: "ist nicht erreichbar", err_auth: "lehnt den Zugriff ab (Token falsch?)", err_tls_changed: "zeigt ein anderes HTTPS-Zertifikat als sonst",
     err_http: "meldet einen Fehler", err_other: "Abfrage fehlgeschlagen",
     errHint_timeout: "Startet gerade, ist aus oder Tailscale ist getrennt.", errHint_unreachable: "Aus, Agent gestoppt oder falsche Adresse.", errHint_tls_changed: "Hangar sendet dorthin nichts mehr. Neu installiert? Dann im Assistenten unter Selbsttest > Zertifikate neu bestätigen.",
@@ -32,6 +32,15 @@ const I18N = {
     confirmStop: "Container „{name}“ auf {host} stoppen?", confirmRestart: "Container „{name}“ auf {host} neu starten?",
     actionDone: "{name}: {action} ausgeführt", actionFailed: "{name}: {err}", protectedCt: "Geschützt (Dashboard/Agent)",
     hostNet: "Host-Netz", noPorts: "–", ipLan: "LAN", ipTailscale: "Tailscale", ipDocker: "Docker",
+    updTitle: "Updates", updIntro: "Container aller Hosts und die Hangar-Agents aktualisieren: von Hand oder automatisch zur eingestellten Uhrzeit. Nur öffentliche Images; Hangar selbst wird nie angefasst.",
+    updOff: "Updates sind ausgeschaltet. Einschalten unter Einstellungen → Funktionen („Updates für Container und Agents“).", updVersion: "Hangar {v}",
+    updCheckAll: "Alle prüfen", updRunAll: "Alle aktualisieren", updRun: "Aktualisieren", updCheck: "Prüfen", updAvail: "Update verfügbar", updCurrent: "aktuell", updUnknown: "nicht geprüft",
+    updAgent: "Agent", updAgentOld: "Agent {v}: veraltet", updAgentNew: "Agent aktuell", updAgentRun: "Agent aktualisieren", updAgentUnknown: "Agent: Version unbekannt (alt)",
+    updNotAllowed: "Auf diesem Host sind Updates nicht erlaubt (Agent mit AGENT_ACTIONS=updates neu starten und Hangar auf dem Host neu bauen).",
+    updAuto: "Automatisch aktualisieren", updAutoAt: "Uhrzeit", updAutoAgents: "Hangar-Agents mitaktualisieren", updAutoHint: "Zeitzone des Servers. Aktualisiert werden nur die Container, bei denen „Automatisch“ angehakt ist.",
+    updAutoCt: "Automatisch", updLog: "Verlauf", updNoLog: "Noch nichts aktualisiert.", updProgress: "Aktualisiere {a} von {b}: {c}", updStarted: "Gestartet",
+    updRes_updated: "aktualisiert", updRes_current: "war aktuell", updRes_available: "Update verfügbar", updRes_failed: "fehlgeschlagen", updAutoRun: "automatisch", updSaved: "Gespeichert", updNoCt: "Keine Container.",
+    updConfirm: "Container jetzt aktualisieren? Sie werden kurz neu gestartet.", updConfirmAll: "Alle Container und veralteten Agents jetzt aktualisieren? Sie werden kurz neu gestartet.",
     speedTitle: "Geschwindigkeit", speedIntro: "Misst nur auf Abruf oder im gewählten Abstand – nie dauerhaft. Jeder Test überträgt kurz einige Dutzend MB.",
     speedInternet: "Internet", speedDown: "Download", speedUp: "Upload", speedPing: "Latenz", speedNow: "Jetzt testen", speedRunning: "Test läuft …",
     speedEvery: "Automatisch", speedOff: "Aus (nur auf Abruf)", speedHours: "alle {n} Std.", speedDay: "täglich", speedWeek: "wöchentlich",
@@ -90,7 +99,7 @@ const I18N = {
   en: {
     loading: "loading …", asOf: "Updated {time}", unreachableRetry: "Dashboard unreachable, retrying …",
     modTitle: "Features", modText: "What you switch off disappears on all your devices. What your system cannot do is not listed at all.",
-    mod_container_actions: "Start and stop containers", mod_wol: "Wake-on-LAN", mod_power_actions: "Restart and shut down",
+    mod_container_actions: "Start and stop containers", mod_wol: "Wake-on-LAN", mod_power_actions: "Restart and shut down", mod_updates: "Updates",
     mod_terminal: "Terminal", mod_sensors: "Temperatures and fans", mod_smart: "Disks (SMART)", mod_energy: "Power usage",
     mod_network: "Network page", mod_services: "Services",
     arrange: "Arrange", arrangeHint: "Move with the arrows, tap a heading to collapse it.", arrangeDone: "Done", arrangeReset: "Reset", moveUp: "Move earlier", moveDown: "Move later",
@@ -113,6 +122,15 @@ const I18N = {
     confirmStop: "Stop container “{name}” on {host}?", confirmRestart: "Restart container “{name}” on {host}?",
     actionDone: "{name}: {action} done", actionFailed: "{name}: {err}", protectedCt: "Protected (dashboard/agent)",
     hostNet: "Host network", noPorts: "–", ipLan: "LAN", ipTailscale: "Tailscale", ipDocker: "Docker",
+    updTitle: "Updates", updIntro: "Update containers on all hosts and the Hangar agents: by hand or automatically at a set time. Public images only; Hangar itself is never touched.",
+    updOff: "Updates are off. Turn them on under Settings → Features (“Updates for containers and agents”).", updVersion: "Hangar {v}",
+    updCheckAll: "Check all", updRunAll: "Update all", updRun: "Update", updCheck: "Check", updAvail: "Update available", updCurrent: "up to date", updUnknown: "not checked",
+    updAgent: "Agent", updAgentOld: "Agent {v}: outdated", updAgentNew: "Agent up to date", updAgentRun: "Update agent", updAgentUnknown: "Agent: version unknown (old)",
+    updNotAllowed: "Updates are not allowed on this host (restart the agent with AGENT_ACTIONS=updates and rebuild Hangar there).",
+    updAuto: "Update automatically", updAutoAt: "Time", updAutoAgents: "Update Hangar agents too", updAutoHint: "Server time zone. Only containers with “Automatic” ticked are updated.",
+    updAutoCt: "Automatic", updLog: "History", updNoLog: "Nothing updated yet.", updProgress: "Updating {a} of {b}: {c}", updStarted: "Started",
+    updRes_updated: "updated", updRes_current: "was up to date", updRes_available: "update available", updRes_failed: "failed", updAutoRun: "automatic", updSaved: "Saved", updNoCt: "No containers.",
+    updConfirm: "Update this container now? It restarts briefly.", updConfirmAll: "Update all containers and outdated agents now? They restart briefly.",
     speedTitle: "Speed", speedIntro: "Measures only on demand or at the interval you choose – never continuously. Each test briefly transfers a few dozen MB.",
     speedInternet: "Internet", speedDown: "Download", speedUp: "Upload", speedPing: "Latency", speedNow: "Test now", speedRunning: "Testing …",
     speedEvery: "Automatic", speedOff: "Off (on demand only)", speedHours: "every {n} h", speedDay: "daily", speedWeek: "weekly",
@@ -503,7 +521,7 @@ function renderChrome() {
   $("open-settings").innerHTML = icon("gear");
   $("open-settings").setAttribute("aria-label", t("settings")); $("open-settings").title = t("settings");
   $("tabs").setAttribute("aria-label", t("view"));
-  $("tabs").innerHTML = [["#/", "overview", "grid"], ["#/dienste", "services", "globe"], ["#/netz", "network", "net"]]
+  $("tabs").innerHTML = [["#/", "overview", "grid"], ["#/dienste", "services", "globe"], ["#/netz", "network", "net"], ["#/updates", "updates", "download"]]
     .map(([h, k, ic]) => `<a href="${h}" data-tab="${k}" aria-label="${t(k)}">${icon(ic)}<span class="lbl">${t(k)}</span></a>`).join("");
   $("jump-label").textContent = t("chooseMachine"); $("jump").setAttribute("aria-label", t("chooseMachine"));
   $("h-totals").innerHTML = `${icon("chart")}${t("totals")}`;
@@ -1273,6 +1291,83 @@ document.addEventListener("change", async (e) => {
   catch (ex) { toast(ex.message, true); }
 });
 
+// ---- Updates (Container aller Hosts, Agents)
+let updData = null, updTimer = null;
+const resLabel = (r) => t("updRes_" + r);
+function updHtml() {
+  const d = updData;
+  if (!d) return `<p class="muted">…</p>`;
+  if (!d.enabled) return `<p class="muted net-intro">${t("updOff")}</p>`;
+  const s = d.settings, run = d.job?.running;
+  const prog = run ? `<div class="upd-progress">${icon("restart")}<span>${t("updProgress", { a: Math.min(d.job.done + 1, d.job.total), b: d.job.total, c: esc(d.job.current) })}</span></div>` : "";
+  const host = (h) => {
+    const ver = h.local ? "" : !h.version ? `<span class="chip warn">${t("updAgentUnknown")}</span>` : h.outdated
+      ? `<span class="chip warn">${t("updAgentOld", { v: esc(h.version) })}</span>` : `<span class="chip ok">${t("updAgentNew")}</span>`;
+    const agentBtn = h.outdated && h.allowed && h.online ? `<button type="button" class="btn small" data-upd="${esc(h.name)}|@agent" ${run ? "disabled" : ""}>${icon("download")}${t("updAgentRun")}</button>` : "";
+    const rows = h.containers.map((c) => {
+      const a = d.avail[c.key];
+      const chip = a ? (a.update ? `<span class="chip warn">${t("updAvail")}</span>` : `<span class="chip ok">${t("updCurrent")}</span>`) : `<span class="chip">${t("updUnknown")}</span>`;
+      return `<div class="upd-ct"><div class="upd-name"><b>${esc(c.name)}</b><span class="muted upd-img">${esc(c.image)}</span></div>
+        <button type="button" class="btn small" data-upd="${esc(c.key)}" ${run || !h.allowed || !h.online ? "disabled" : ""}>${t("updRun")}</button>
+        <div class="upd-meta">${chip}<label class="upd-auto"><input type="checkbox" data-upd-auto="${esc(c.key)}" ${s.containers[c.key] ? "checked" : ""} ${h.allowed ? "" : "disabled"}><span>${t("updAutoCt")}</span></label></div></div>`;
+    }).join("");
+    return `<section class="card upd-host"><div class="card-head"><div class="card-title"><div><h3>${esc(h.name)}</h3></div></div>${ver}${agentBtn}</div>
+      ${h.allowed ? "" : `<p class="muted">${t("updNotAllowed")}</p>`}
+      ${h.containers.length ? `<div class="upd-list">${rows}</div>` : `<p class="muted">${t("updNoCt")}</p>`}</section>`;
+  };
+  const log = d.log.slice().reverse().slice(0, 12).map((e) => `<div class="upd-log-row"><div><b>${esc(e.host)}: ${e.name === "@agent" ? t("updAgent") : esc(e.name)}</b>${e.auto ? ` <small class="muted">(${t("updAutoRun")})</small>` : ""}
+      <div class="muted upd-img">${esc(new Date(e.t * 1000).toLocaleString(lang))}${e.detail ? ` · ${esc(e.detail)}` : ""}</div></div>
+      <span class="${e.result === "failed" ? "upd-bad" : e.result === "updated" ? "upd-good" : "muted"}">${resLabel(e.result)}</span></div>`).join("");
+  return `<p class="muted net-intro">${t("updIntro")}</p>
+    <section class="card upd-top"><div class="upd-bar"><span class="chip">${t("updVersion", { v: esc(d.version) })}</span>
+      <button type="button" class="btn small" id="upd-check-all" ${run ? "disabled" : ""}>${t("updCheckAll")}</button>
+      <button type="button" class="btn small primary" id="upd-run-all" ${run ? "disabled" : ""}>${icon("download")}${t("updRunAll")}</button></div>${prog}</section>
+    ${sectionTitle("clock", t("updAuto"))}<section class="card upd-sched">
+      <label class="wz-toggle"><input type="checkbox" id="upd-en" ${s.enabled ? "checked" : ""}><span class="sw" aria-hidden="true"></span><span><b>${t("updAuto")}</b></span></label>
+      <div class="upd-row"><label>${t("updAutoAt")} <input type="time" id="upd-time" value="${esc(s.time)}"></label>
+        <label class="upd-auto"><input type="checkbox" id="upd-agents" ${s.agents ? "checked" : ""}><span>${t("updAutoAgents")}</span></label></div>
+      <p class="muted">${t("updAutoHint")}</p></section>
+    ${d.hosts.map(host).join("")}
+    ${sectionTitle("clock", t("updLog"))}<section class="card">${log ? `<div class="upd-list">${log}</div>` : `<p class="muted">${t("updNoLog")}</p>`}</section>`;
+}
+async function loadUpdates(force) {
+  try { updData = await api("/api/updates"); } catch { return; }
+  const box = $("upd-box"); if (box && !(document.activeElement && box.contains(document.activeElement) && document.activeElement.type === "time")) box.innerHTML = updHtml();
+  clearTimeout(updTimer);
+  if (updData.job?.running) updTimer = setTimeout(() => loadUpdates(true), 3000);
+}
+function renderUpdatesPage() {
+  const sp = $("services-page");
+  if (!$("upd-box")) { sp.innerHTML = `<div id="upd-box">${updHtml()}</div>`; loadUpdates(true); }
+}
+async function updRun(items, check) {
+  try {
+    await elevated(() => api("/api/updates/run", { items, check }));
+    toast(t("updStarted"));
+  } catch (ex) { toast(ex.message, true); }
+  loadUpdates(true);
+}
+async function updSave() {
+  const g = (id) => $(id);
+  const containers = {};
+  document.querySelectorAll("[data-upd-auto]").forEach((i) => { if (i.checked) containers[i.dataset.updAuto] = true; });
+  try {
+    updData = await elevated(() => api("/api/updates/settings", { enabled: g("upd-en").checked, time: g("upd-time").value || "04:00", containers, agents: g("upd-agents").checked }));
+    toast(t("updSaved"));
+  } catch (ex) { toast(ex.message, true); }
+  const box = $("upd-box"); if (box) box.innerHTML = updHtml();
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-upd], #upd-check-all, #upd-run-all"); if (!b) return;
+  if (b.id === "upd-check-all") return updRun([], true);
+  if (b.id === "upd-run-all") { if (confirm(t("updConfirmAll"))) updRun([], false); return; }
+  const [host, name] = b.dataset.upd.split("|");
+  if (name === "@agent" || confirm(t("updConfirm"))) updRun([[host, name]], false);
+});
+document.addEventListener("change", (e) => {
+  if (e.target.matches("[data-upd-auto], #upd-en, #upd-time, #upd-agents")) updSave();
+});
+
 function renderNetworkPage(d) {
   const kindLabel = { lan: t("ipLan"), tailscale: t("ipTailscale"), docker: t("ipDocker") };
   // Alles, was Hangar kennt: Hosts mit Agent (mit Containern und Ports) und dazu Proxmox, VMs und Geräte ohne Agent
@@ -1414,6 +1509,7 @@ async function loadHistory(key) {
 function currentRoute() {
   if (location.hash === "#/dienste") return { kind: "services" };
   if (location.hash === "#/netz") return { kind: "network" };
+  if (location.hash === "#/updates") return { kind: "updates" };
   const tm = location.hash.match(/^#\/t\/(.+)$/);
   if (tm) return { kind: "term", id: decodeURIComponent(tm[1]) };
   const mm = location.hash.match(/^#\/m\/(.+)$/);
@@ -1447,7 +1543,7 @@ function render(d) {
   sparkHist = Object.fromEntries([...d.hosts.map((h) => [h.name, h.history]),
     ...(d.proxmox || []).map((n) => [`pve:${n.name}`, n.history])]);
   let route = currentRoute();
-  if (route && (route.kind === "services" || route.kind === "network") && !moduleOn(route.kind)) {
+  if (route && ["services", "network", "updates"].includes(route.kind) && !moduleOn(route.kind)) {
     history.replaceState(null, "", "#/"); route = null;
   }
   if (route?.kind === "m" && !M.byId.has(route.id) && M.alias.has(route.id)) {
@@ -1462,11 +1558,12 @@ function render(d) {
   document.body.classList.toggle("term-mode", route?.kind === "term");
   if (route?.kind === "term") { $("services-page").hidden = true; $("detail").hidden = true; renderTerminalPage(route.id); return; }
   closeTerminal();
-  $("services-page").hidden = !["services", "network"].includes(route?.kind);
+  $("services-page").hidden = !["services", "network", "updates"].includes(route?.kind);
   $("detail").hidden = route?.kind !== "m";
   if (!route) { renderTotals(d); renderTop(); renderHosts(); return; }
   if (route.kind === "services") { $("services-page").innerHTML = renderServicesPage(d); return; }
   if (route.kind === "network") { $("services-page").innerHTML = renderNetworkPage(d); return; }
+  if (route.kind === "updates") { renderUpdatesPage(); return; }
   const m = M.byId.get(route.id);
   if (!m) { $("detail").innerHTML = `<p class="muted">${t("notFound")} <a href="#/">${t("toOverview")}</a></p>`; return; }
   $("detail").innerHTML = m.kind === "device" ? deviceDetail(m) : m.host ? hostDetail(m) : m.kind === "node" ? nodeDetail(m)

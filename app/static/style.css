@@ -1075,3 +1075,31 @@ dialog.sheet form.sheet-body.auth-card.flat { padding: 6px 18px 18px; }
 .speed-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 12px; }
 .speed-every { display: flex; align-items: center; gap: 8px; font-size: 13px; }
 .speed-every .jump { flex: 1 1 170px; max-width: 240px; }
+
+/* Updates */
+.upd-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.upd-progress { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 13px; color: var(--accent-ui); }
+.upd-progress svg { animation: spin 1.2s linear infinite; }
+.upd-host .card-head { flex-wrap: wrap; gap: 8px 10px; }
+.upd-table td { vertical-align: middle; }
+.upd-img { font-size: 11px; word-break: break-all; }
+.upd-auto { display: flex; align-items: center; gap: 6px; font-size: 12px; white-space: nowrap; }
+.upd-act { text-align: right; }
+.upd-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin: 12px 0 4px; font-size: 13px; }
+.upd-row input[type="time"] { font: inherit; color: var(--text-primary); background: var(--surface-1); border: 1px solid var(--border); border-radius: 9px; padding: 5px 8px; }
+.upd-bad { color: var(--critical); }
+.upd-sched { margin-bottom: 14px; }
+.upd-top { margin-bottom: 8px; }
+.chip.warn { color: var(--warning, #e0a030); }
+.chip.ok { color: var(--good, #43b581); }
+.upd-bar .chip, .upd-host .chip { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px; background: var(--surface-2); font-size: 12px; }
+.upd-list { display: flex; flex-direction: column; }
+.upd-ct { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--border); }
+.upd-ct:first-child { border-top: 0; }
+.upd-name { display: flex; flex-direction: column; min-width: 0; }
+.upd-name b { overflow-wrap: anywhere; }
+.upd-meta { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; }
+.upd-log-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; padding: 9px 0; border-top: 1px solid var(--border); font-size: 13px; }
+.upd-log-row:first-child { border-top: 0; }
+.upd-log-row > span { white-space: nowrap; font-size: 12px; }
+.upd-good { color: var(--good-ink, #43b581); }

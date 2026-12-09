@@ -18,7 +18,7 @@ Object.assign(I18N.de, {
   wzFeatures: "Steuerfunktionen einschalten", wzFeaturesText: "Alles ist zunächst aus. Schalte nur ein, was du brauchst.",
   wzLocked: "in config.yml festgelegt", wzHostName: "Name dieses Hosts im Dashboard",
   f_container_actions: "Container starten, stoppen, neu starten", f_wol: "Wake-on-LAN (andere Geräte aufwecken)",
-  f_power_actions: "Neustart und Herunterfahren", f_terminal: "SSH-Terminal im Browser",
+  f_power_actions: "Neustart und Herunterfahren", f_updates: "Updates für Container und Agents", f_terminal: "SSH-Terminal im Browser",
   f_power_actions_hint: "Gilt für diesen Host und für Geräte, bei denen die SSH-Prüfung es erlaubt. Verlangt immer eine erneute Anmeldung.",
   f_terminal_hint: "Für dieses Gerät selbst: Benutzer, mit dem Hangar sich per SSH anmeldet.",
   wzNotHere: "geht hier nicht",
@@ -112,7 +112,7 @@ Object.assign(I18N.en, {
   wzFeatures: "Turn on control features", wzFeaturesText: "Everything starts off. Only turn on what you need.",
   wzLocked: "set in config.yml", wzHostName: "Name of this host in the dashboard",
   f_container_actions: "Start, stop, restart containers", f_wol: "Wake-on-LAN (wake other devices)",
-  f_power_actions: "Restart and shut down", f_terminal: "SSH terminal in the browser",
+  f_power_actions: "Restart and shut down", f_updates: "Updates for containers and agents", f_terminal: "SSH terminal in the browser",
   f_power_actions_hint: "Applies to this host and to devices where the SSH check allows it. Always asks you to sign in again.",
   f_terminal_hint: "For this machine itself: the user Hangar signs in as via SSH.",
   wzNotHere: "not possible here",
@@ -222,7 +222,7 @@ Object.assign(I18N.de, {
   todoLoginDenied: "Trag Benutzername und Passwort ein, dann hinterlegt Hangar den Schlüssel selbst.",
   agentTitle: "Nächster Schritt: Agent installieren", agentRepair: "Agent neu installieren",
   agentText: "Ein kleines Programm auf dem Gerät. Damit zeigt Hangar CPU, RAM, Speicher und Container. Hangar kopiert alles selbst dorthin.",
-  agentOpt_containers: "Hangar darf Container starten und stoppen", agentOpt_power: "Hangar darf das Gerät neu starten und ausschalten",
+  agentOpt_containers: "Hangar darf Container starten und stoppen", agentOpt_power: "Hangar darf das Gerät neu starten und ausschalten", agentOpt_updates: "Hangar darf Container und den Agent aktualisieren",
   agentBtn: "Agent installieren", agentCopying: "Kopiere auf das Gerät …", agentRunning: "Agent wird installiert",
   agentRunningText: "Beim ersten Mal dauert das ein paar Minuten.",
   agentManual: "Noch eine Zeile von dir",
@@ -282,7 +282,7 @@ Object.assign(I18N.en, {
   todoLoginDenied: "Enter user name and password and Hangar adds its key itself.",
   agentTitle: "Next step: install the agent", agentRepair: "Reinstall the agent",
   agentText: "A small program on the device. With it Hangar shows CPU, RAM, disks and containers. Hangar copies everything there itself.",
-  agentOpt_containers: "Hangar may start and stop containers", agentOpt_power: "Hangar may restart and shut down the device",
+  agentOpt_containers: "Hangar may start and stop containers", agentOpt_power: "Hangar may restart and shut down the device", agentOpt_updates: "Hangar may update containers and the agent",
   agentBtn: "Install agent", agentCopying: "Copying to the device …", agentRunning: "Installing the agent",
   agentRunningText: "The first time this takes a few minutes.",
   agentManual: "One line left for you",
@@ -459,7 +459,7 @@ function step2() {
     <h3 class="wz-h3">${t("wzFeatures")}</h3><p class="muted">${t("wzFeaturesText")}</p>
     <form id="wz-local" class="wz-form" autocomplete="off">
       ${WZ.st.managed_hosts ? `<label>${t("wzHostName")}<input name="name" value="${esc(WZ.st.local?.name || h.hostname || "")}" maxlength="40"></label>` : ""}
-      <div class="wz-toggles">${["container_actions", "wol", "power_actions", "terminal"].map(feat).join("")}</div>
+      <div class="wz-toggles">${["container_actions", "wol", "power_actions", "terminal", "updates"].map(feat).join("")}</div>
       <div class="wz-sub" id="wz-term-local" ${F.terminal ? "" : "hidden"}>
         <p class="muted">${t("f_terminal_hint")}</p>
         <div class="wz-row2"><label>${t("sshUser")}<input name="ssh_user" value="${esc(WZ.st.local?.ssh_user || "")}" autocapitalize="none" spellcheck="false" placeholder="pi"></label>
@@ -474,7 +474,7 @@ function step2() {
 async function saveLocal() {
   const f = $("wz-local"); if (!f) return true;
   const features = {};
-  ["container_actions", "wol", "power_actions", "terminal"].forEach((k) => { const i = f.elements[k]; if (i && !i.disabled) features[k] = i.checked; });
+  ["container_actions", "wol", "power_actions", "terminal", "updates"].forEach((k) => { const i = f.elements[k]; if (i && !i.disabled) features[k] = i.checked; });
   const body = { name: f.elements.name?.value || "", features, ssh_user: features.terminal ? f.elements.ssh_user.value : "",
     ssh_port: Number(f.elements.ssh_port?.value || 22), password: features.terminal ? f.elements.password.value : "" };
   const r = await elevated(() => api("/api/setup/local", body));
@@ -705,7 +705,7 @@ function agentBlock(h, c) {
   const F = WZ.st?.features || {};
   const opt = (k, on) => `<label class="wz-opt"><input type="checkbox" data-agent-opt="${k}" ${on ? "checked" : ""}><span>${t("agentOpt_" + k)}</span></label>`;
   return todo("box", t(h.agent ? "agentRepair" : "agentTitle"), `<p class="muted">${h.agent ? esc(capText(c.agent)) : t("agentText")}</p>
-    ${opt("containers", F.container_actions)}${opt("power", F.power_actions)}
+    ${opt("containers", F.container_actions)}${opt("power", F.power_actions)}${opt("updates", F.updates)}
     <button type="button" class="btn primary wide" data-wz="agent" data-name="${esc(h.name)}" ${WZ.working.has(h.name) ? "disabled" : ""}>
       ${WZ.working.has(h.name) ? `${icon("restart")}${t("agentCopying")}` : `${icon("download")}${t("agentBtn")}`}</button>`);
 }
@@ -913,7 +913,7 @@ async function runSelftest() {
 function restoreForm(id, fd) {
   const f = $(id); if (!f || !fd) return;
   for (const [k, v] of fd.entries()) { const i = f.elements[k]; if (i && i.type !== "checkbox") i.value = v; }
-  ["container_actions", "wol", "power_actions", "terminal"].forEach((k) => { const i = f.elements[k]; if (i && !i.disabled) i.checked = fd.has(k); });
+  ["container_actions", "wol", "power_actions", "terminal", "updates"].forEach((k) => { const i = f.elements[k]; if (i && !i.disabled) i.checked = fd.has(k); });
   if ($("wz-term-local")) $("wz-term-local").hidden = !fd.has("terminal");
 }
 
@@ -963,7 +963,7 @@ document.addEventListener("click", async (e) => {
     if (act === "agent") {
       const name = b.dataset.name, box = b.closest(".wz-todo");
       const opt = (k) => !!box.querySelector(`[data-agent-opt="${k}"]`)?.checked;
-      const body = { name, containers: opt("containers"), power: opt("power"), lang };
+      const body = { name, containers: opt("containers"), power: opt("power"), updates: opt("updates"), lang };
       WZ.working.add(name); renderWizard();
       try { await elevated(() => api("/api/setup/agent", body)); }
       catch (ex) { if (!ex.cancelled) toast(ex.message, true); }
