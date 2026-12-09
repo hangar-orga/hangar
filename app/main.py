@@ -1061,7 +1061,9 @@ if MODE == "dashboard":
             if not body.check:
                 items += [(h["name"], updates.AGENT) for h in ok_hosts.values() if h["outdated"] and h["online"]]
         if not items:
-            raise HTTPException(400, "Nichts zu aktualisieren: Updates sind auf keinem Host erlaubt (AGENT_ACTIONS=updates).")
+            if not ok_hosts:
+                raise HTTPException(400, "Updates sind auf keinem Host erlaubt. Agents brauchen AGENT_ACTIONS=updates und ein neu gebautes Hangar (mind. 0.2.16).")
+            raise HTTPException(400, "Nichts zu aktualisieren: Auf den erlaubten Hosts gibt es keine Container außer Hangar selbst (das aktualisierst du per Deploy).")
         if updates._lock.locked():
             raise HTTPException(409, "Es läuft schon ein Update.")
         asyncio.create_task(updates.run(items, (state.cfg or {}).get("hosts", []), AGENT_TOKEN, check=body.check, demo=DEMO))
