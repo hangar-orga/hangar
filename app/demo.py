@@ -44,9 +44,9 @@ def _host(name, hostname, cores, mem_total, disk_total, disk_used, cpu_base, mem
     power = round((2.7 + 3.7 * cpu / 100) if pi else (14 + 0.5 * cpu), 1)
     lan = {"pi-ha": "192.168.178.20", "pi-sign": "192.168.178.21", "arr-vm": "192.168.178.40"}.get(name, "192.168.178.99")
     ts = {"pi-ha": "100.82.10.1", "pi-sign": "100.82.10.2", "arr-vm": "100.102.10.3"}.get(name, "100.64.0.9")
-    return {"name": name, "online": True, "vmid": 100 if name == "arr-vm" else None, "actions": ["containers"],
+    return {"name": name, "online": True, "vmid": 100 if name == "arr-vm" else None, "actions": ["containers", "updates"],
             "parent": "Proxmox-Host" if name == "arr-vm" else None, "stats": {
-        "hostname": hostname, "cpu": cpu, "cores": cores,
+        "hostname": hostname, "cpu": cpu, "cores": cores, "version": "0.2.15" if name == "arr-vm" else "0.2.17",
         "ips": [{"ip": lan, "kind": "lan"}, {"ip": ts, "kind": "tailscale"}, {"ip": "172.17.0.1", "kind": "docker"}],
         "model": "Raspberry Pi 4 Model B Rev 1.5" if pi else "QEMU/KVM", "virtual": not pi,
         "power": power if pi else None, "power_source": "estimated" if pi else None,

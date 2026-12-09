@@ -23,8 +23,11 @@ zum Steuern kommen noch mehr dazu. Irgendwann verliert man den Überblick. Desha
 
 Spezialwerkzeuge können in ihrem Gebiet mehr. Hangar will die eine Stelle sein, an der du im Alltag nachschaust und handelst.
 
-> **Alpha.** Hangar läuft rund um die Uhr in einem Homelab und funktioniert dort gut. Andere Setups hat es aber noch nicht
-> viele gesehen. Fehlerberichte sind sehr willkommen.
+> **Experimentell (Alpha).** Hangar läuft rund um die Uhr in einem Homelab und funktioniert dort gut, hat aber nur wenige
+> andere Setups gesehen. Rechne mit Ecken und Kanten, sichere, was dir wichtig ist, und lass die Steuerfunktionen aus,
+> solange du sie nicht brauchst. Es ist ein Ein-Personen-Projekt mit KI-Hilfe (siehe
+> [Wie es entstanden ist](#wie-es-entstanden-ist)). Am meisten hilft ein Fehlerbericht oder ein „bei mir ging es nicht":
+> [Issue öffnen](../../issues/new/choose).
 
 ## Highlights
 
@@ -60,6 +63,13 @@ Jede Weboberfläche in deinem Netz als antippbares `IP:Port` (automatisch gefund
 - **Alles auf einen Blick.** CPU, RAM, Platten, Temperatur, Stromschätzung, Netzwerk, Laufzeit, Container, Proxmox-Nodes, VMs und LXCs.
 - **Verlauf** bis 30 Tage, mit Diagrammen für jede Maschine (gespeichert in SQLite).
 - **Dienst-Kacheln** mit Erreichbarkeits-Check und Antwortzeit.
+- **Geschwindigkeitstests.** Internet (Download, Upload, Latenz) und zwischen Hangar und jedem Agent-Host. Auf Abruf oder
+  nach selbst gewähltem Zeitplan, nie dauerhaft (standardmäßig aus).
+- **Updates.** Docker-Container auf allen Hosts und die Hangar-Agents aktualisieren: von Hand oder automatisch zu einer
+  Uhrzeit, pro Container wählbar. Fehlgeschlagene Updates werden zurückgerollt, Hangar selbst bleibt unberührt.
+  Standardmäßig aus ([Details](#updates)).
+- **Dienste, die sich selbst pflegen.** Hangar kann die Weboberflächen auf deinen Hosts finden und die Dienste-Liste selbst
+  führen (Einträge aus der config.yml haben Vorrang; Einträge ausblenden oder die Liste als YAML kopieren).
 - **Netzwerk-Seite.** LAN- und Tailscale-IPs jeder Maschine und zu jeder Weboberfläche ein antippbares `IP:Port`, auch bei
   Containern im Host-Netz und bei Programmen ohne Docker. Neue Dienste erscheinen von selbst.
 - **Steuerung, nur wenn du sie freigibst.** Container starten, stoppen und neu starten. Hosts, Proxmox-Nodes und VMs neu starten oder
@@ -232,8 +242,24 @@ hosts:
     ssh: { user: pi }              #     Terminal-Zugang
 ```
 
-Bei Agents kommt der zweite Schalter in die `.env` des jeweiligen Hosts: `AGENT_ACTIONS=containers,power`.
+Bei Agents kommt der zweite Schalter in die `.env` des jeweiligen Hosts: `AGENT_ACTIONS=containers,power,updates`.
 Den eigenen Container lässt Hangar nie stoppen.
+
+### Updates
+
+Aus, bis du sie einschaltest (Einstellungen → Funktionen → „Updates für Container und Agents“), und jeder Host muss sie
+erlauben (`AGENT_ACTIONS=updates`; der Helfer des Dashboard-Hosts erlaubt sie standardmäßig). Dann kann der Tab **Updates**:
+
+- ein neueres Image ziehen und den Container mit seinen eigenen Einstellungen neu anlegen (Volumes, Netze, Labels), mit
+  Rückrollen, falls der neue Container nicht startet; Container hinter dem Netz eines anderen (z. B. gluetun) werden
+  mit neu angelegt
+- die Hangar-Agents aktualisieren, indem das Dashboard ihnen seinen Code schickt (ohne Neubau; startet der neue Code nicht,
+  bleibt der Agent bei seinem Image)
+- das **automatisch** jeden Tag zur gewählten Uhrzeit tun, nur für die Container, die du ankreuzt, und eine Zusammenfassung
+  per ntfy oder Webhook schicken
+
+Hangar selbst und Images mit festem Digest werden übersprungen; es funktioniert nur mit öffentlichen Images. Lies bitte,
+[was das sicherheitstechnisch ändert](SECURITY.de.md), bevor du es auf Agents einschaltest.
 
 ### Weboberflächen auf der Netzwerk-Seite
 

@@ -13,8 +13,9 @@ German version: [ROADMAP.de.md](ROADMAP.de.md)
 
 ## Later
 - **Backup monitoring:** last successful Proxmox backup and failed jobs (monitoring only, not an own backup service)
-- **Update centre:** first only *show* updates for containers, Linux and Proxmox. Installing needs broad root rights,
-  so it will only come with a design that keeps the helper small
+- **Update centre, part 2:** container and agent updates exist (0.2.16); still missing: *showing* pending updates for
+  Linux packages and Proxmox. Installing those needs broad root rights, so it only comes with a design that keeps the
+  helper small
 - **Energy dashboard:** consumption history and costs from your own price per kWh. No location lookup, no tracking.
   Real numbers need a metering plug (Raspberry Pi values are estimates)
 - **Per-host agent tokens** (see [SECURITY.md](SECURITY.md))

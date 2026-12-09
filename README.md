@@ -22,8 +22,10 @@ things. At some point you lose track. So I built Hangar.
 
 Specialised tools can do more in their own field. Hangar wants to be the one place you check and act from day to day.
 
-> **Alpha.** Hangar runs 24/7 in one homelab and works well there, but it hasn't seen many other setups yet.
-> Bug reports are very welcome.
+> **Experimental (alpha).** Hangar runs 24/7 in one homelab and works well there, but it has seen few other setups.
+> Expect rough edges, back up what matters, and keep control features off unless you need them. It is a one-person
+> project built with AI help (see [How it was made](#how-it-was-made)). Bug reports and "it didn't work on my setup"
+> are the most useful thing you can give: [open an issue](../../issues/new/choose).
 
 ## Highlights
 
@@ -59,6 +61,13 @@ Every web interface in your network as a tappable `IP:port` (found automatically
 - **Everything at a glance.** CPU, RAM, disks, temperature, power estimate, network, uptime, containers, Proxmox nodes, VMs and LXCs.
 - **History** for up to 30 days, with charts for every machine (stored in SQLite).
 - **Service tiles** with a reachability check and response time.
+- **Speed tests.** Internet (down, up, latency) and between Hangar and every agent host. On demand, or on a schedule you
+  choose; never continuously (off by default).
+- **Updates.** Update Docker containers on all hosts and the Hangar agents: by hand, or automatically at a time you set,
+  chosen per container. Failed updates roll back; Hangar itself is never touched. Off by default
+  ([details](#updates)).
+- **Services that keep themselves up to date.** Hangar can find the web interfaces on your hosts and maintain the
+  services list itself (config.yml entries win; hide any entry, or copy the list as YAML).
 - **Network page.** LAN and Tailscale IPs of every machine and a tappable `IP:port` for every web interface, including
   containers in host network mode and programs installed without Docker. New services show up by themselves.
 - **Control, opt-in only.** Start, stop and restart containers. Restart or shut down hosts, Proxmox nodes and VMs.
@@ -86,6 +95,10 @@ Every web interface in your network as a tappable `IP:port` (found automatically
 | | |
 |---|---|
 | ![Host detail](docs/host.png) | ![Light theme](docs/light.png) |
+
+New in 0.2: speed tests, updates and automatic service discovery.
+
+![Speed tests, updates and automatic services](docs/new-features.png)
 
 ## How it works
 
@@ -234,6 +247,21 @@ hosts:
 
 For agents, the second switch goes in that host's `.env`: `AGENT_ACTIONS=containers,power,updates`.
 Hangar never lets you stop its own container.
+
+### Updates
+
+Off until you turn it on (Settings → Features → "Updates for containers and agents"), and each host must allow it
+(`AGENT_ACTIONS=updates`; the dashboard host's helper allows it by default). Then the **Updates** tab can:
+
+- pull a newer image and re-create a container with its own settings (volumes, networks, labels), with rollback if the
+  new container does not start; containers behind another one's network (e.g. gluetun) are re-created with it
+- update the Hangar agents by sending them the dashboard's code (no rebuild needed; the agent falls back to its image if
+  the new code does not start)
+- do it **automatically** every day at the time you choose, only for the containers you tick, and send a summary via
+  ntfy or webhook
+
+It skips Hangar itself and images pinned by digest, and only works for public images. Please read
+[what it changes security-wise](SECURITY.md#agent-updates-push-code) before enabling it on agents.
 
 ### Web interfaces on the network page
 

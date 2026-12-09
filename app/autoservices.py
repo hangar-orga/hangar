@@ -66,7 +66,7 @@ def discover(hosts, configured, hidden=()):
             if port in protected:
                 continue
             url = f"{w.get('scheme', 'http')}://{ip}:{port}"
-            if url in hid or (ip, port) in taken or url in taken:
+            if url in hid or (ip, port) in taken or (h["name"].lower(), port) in taken or url in taken:
                 continue
             out.append({"name": names.get(port) or w.get("title") or f"Port {port}", "url": url, "group": h["name"],
                         "host": h["name"], "auto": True})
