@@ -59,12 +59,30 @@ kommt Hangar aber nicht an `/etc/shadow`, `/root` und die `~/.ssh`-Ordner. Notau
   etwas antwortet.
 - Über Tailscale ist ohnehin alles durch WireGuard verschlüsselt. Das bleibt die empfohlene Einrichtung.
 
+## Agent über den Einrichtungsassistenten installieren
+
+- Hangar kopiert per SSH den Agent-Code, das Agent-Token und ein eben erzeugtes Zertifikat nach `~/.hangar-agent-setup`
+  des SSH-Benutzers (nur dieser Benutzer kann es lesen).
+- Selbst ausgeführt wird das Skript nur, wenn dieser Benutzer root ist oder `sudo` ohne Passwort hat. Sonst führst du
+  eine Zeile aus. Das Skript läuft dann **als root aus diesem Benutzerordner**: Wer das Benutzerkonto beherrscht,
+  könnte es vorher verändern oder das Token lesen. Führe die Zeile zeitnah aus und nur auf Geräten, denen du traust.
+- Der Ordner wird nach erfolgreicher Installation und beim Abbrechen gelöscht.
+- Hangar akzeptiert nur das Zertifikat, das es selbst erzeugt hat. Bis der neue Agent damit antwortet, geht kein Token
+  raus.
+- Fehlt Docker, fragt das Skript, bevor es das offizielle Skript von get.docker.com ausführt.
+
+## Proxmox über den Einrichtungsassistenten verbinden
+
+„Automatisch verbinden“ führt per SSH als root `pveum` aus: Benutzer `hangar@pve` mit der Rolle `PVEAuditor` (nur
+lesen) und ein neues API-Token. Das Secret liegt in `data/setup.json` (nur für Hangar lesbar) und geht nie an den
+Browser. „Trennen“ entfernt es aus Hangar; das Token in Proxmox löschst du selbst.
+
 ## Anmeldung
 
 - Ein Admin-Konto. Das Passwort ist mit scrypt gehasht, Anmeldeversuche sind begrenzt, die Sitzungs-Cookies sind
   signiert und HttpOnly. TOTP und Passkeys sind optional.
-- Neustart, Herunterfahren, Terminal, Proxmox-Rechte und das Zurücksetzen von Zertifikaten verlangen eine
-  Anmeldung aus den letzten 10 Minuten.
+- Neustart, Herunterfahren, Terminal, Gerät mit Passwort hinzufügen, Agent installieren, Proxmox verbinden, Proxmox-Rechte und
+  das Zurücksetzen von Zertifikaten verlangen eine Anmeldung aus den letzten 10 Minuten.
 - Nutze HTTPS für das Dashboard selbst, vor allem bei Anmeldung aus dem Heimnetz. `tailscale serve --bg <Port>`
   liefert ein echtes Zertifikat.
 
@@ -77,11 +95,12 @@ kommt Hangar aber nicht an `/etc/shadow`, `/root` und die `~/.ssh`-Ordner. Notau
 - **Ein Agent-Token für alle Agents.** Wird ein Agent-Host übernommen, steht in seiner `.env` das Token, das auch
   die anderen Agents akzeptieren. Eigene Tokens pro Host sind geplant.
 - Das Proxmox-Token darf VMs starten, stoppen und neu starten, sobald du „Rechte einrichten“ ausgeführt hast.
-- Dem ersten Kontakt wird vertraut (TOFU). Füge Geräte hinzu, während du in deinem eigenen Netz oder Tailnet bist.
+- Dem ersten Kontakt wird vertraut (TOFU), außer bei Agents aus dem Assistenten. Füge Geräte hinzu, während du in
+  deinem eigenen Netz oder Tailnet bist.
 - Das Dashboard läuft mit `network_mode: host` (Wake-on-LAN, echte Client-IPs) und `pid: host` (Werte pro
   Container). Beides wird für Funktionen gebraucht. Ein Angreifer sieht dadurch mehr, wird aber nicht root.
 - Lass Port 8080 (oder deinen) und 8765 im LAN oder Tailnet. Leite sie nie am Router nach außen weiter.
-- Geheimnisse liegen in `.env` und `data/`. Beides ignoriert git. Sichere `data/` (Login, Verlauf, SSH-Schlüssel,
+- Geheimnisse liegen in `.env` und `data/` (auch ein im Assistenten verbundenes Proxmox-Token). Beides ignoriert git. Sichere `data/` (Login, Verlauf, SSH-Schlüssel,
   Zertifikate).
 
 ## Suche nach Weboberflächen (Netzwerk-Tab)

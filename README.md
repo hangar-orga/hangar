@@ -143,15 +143,20 @@ Then open `http://<device>:8080`. A **setup assistant** walks you through six st
 1. Admin account, with optional authenticator app and passkeys
 2. Self-test of this machine (Docker, Wake-on-LAN, restart, SMART, fans)
 3. Adding devices from your tailnet, a network scan or by hand
-4. Checking what each device can do, over SSH
+4. Finishing each device: what works already, and one next step (sign-in, agent, Proxmox)
 5. Push notifications via ntfy, with a test message
 6. Installing Hangar on your phone's home screen
 
 You can reopen it any time under **Settings → Setup**.
 Its settings live in `data/setup.json`; anything you put in `config.yml` takes precedence.
 
-Devices added there need no agent. Hangar uses its own SSH key. If you type a password, it is used once to install
-that key and is never stored. Restart and shut down are only offered when `sudo -n` or root allows them on the device.
+Devices added there need no agent for status, Wake-on-LAN, terminal and restart. Hangar uses its own SSH key. If you
+type a password, it is used once to install that key and is never stored. Restart and shut down are only offered when
+`sudo -n` or root allows them on the device.
+
+For CPU, RAM, disks and containers, press **Install agent** on a Linux device: Hangar copies it there over SSH and
+runs it, or shows one line to paste when root needs a password. The device needs Docker (the installer offers to
+install it). For Proxmox, press **Connect automatically**: Hangar creates a read-only user and API token.
 
 ### Try it with fake data
 
@@ -170,13 +175,14 @@ docker compose up -d --build      # then open http://<host>:8080
    cp config.example.yml config.yml  # list your machines and services
    docker compose up -d --build
    ```
-2. **Every other host.** Copy the folder there with the same `.env`, then run:
+2. **Every other host.** The assistant can do this for you (see above). By hand: copy the folder there with the same
+   `.env`, then run:
    ```bash
    docker compose -f docker-compose.agent.yml up -d --build
    ```
    Then add the host to `config.yml` with `agent: https://<host>:8765` (the agent creates its own certificate,
    Hangar remembers it on first contact).
-3. **Proxmox (optional).** Create a read-only API token on the Proxmox host:
+3. **Proxmox (optional).** The assistant can do this too. By hand, create a read-only API token on the Proxmox host:
    ```bash
    pveum user add hangar@pve
    pveum acl modify / --users hangar@pve --roles PVEAuditor
@@ -231,6 +237,16 @@ LISTEN=<host-ip> ALLOW_IPS=<dashboard-ip> ALLOW_SMART_TESTS=1 ./install.sh
 
 Put the generated token from `/etc/hangar-sensors.env` into the dashboard's `.env` as `SENSORS_TOKEN`, add
 `proxmox.sensors: http://<host-ip>:8766` to `config.yml` and turn on `features.smart_tests` / `features.fan_control`.
+If you connected Proxmox in the setup assistant, `config.yml` only needs the extra lines (they are added to that
+connection):
+
+```yaml
+proxmox:
+  sensors: https://<host-ip>:8766
+features:
+  smart_tests: true
+```
+
 `./install.sh --remove` uninstalls everything.
 
 **Fans** need a supported chip. Nuvoton NCT67xx works with `FAN_DRIVER=nct6775`. Control stays off until you add

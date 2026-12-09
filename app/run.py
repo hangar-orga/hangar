@@ -8,7 +8,9 @@ Hosts lesen. Notausgang: RUN_AS_ROOT=1 (nicht empfohlen).
 MODE=helper: der kleine Helfer mit Docker-Socket (siehe helper.py). Läuft als root, aber ohne Netzwerk.
 """
 import datetime
+import hashlib
 import os
+import ssl
 import sys
 
 UID = GID = int(os.environ.get("HANGAR_UID", "10001"))
@@ -17,17 +19,13 @@ HELPER_SOCK = os.environ.get("HELPER_SOCK", "/run/hangar/helper.sock")
 TLS_DIR = os.path.join(DATA, "tls")
 
 
-def ensure_agent_cert():
-    """Selbstsigniertes Zertifikat für den Agent (einmalig, 10 Jahre). Das Dashboard merkt es sich beim ersten Kontakt."""
-    crt, key = os.path.join(TLS_DIR, "agent.crt"), os.path.join(TLS_DIR, "agent.key")
-    if os.path.exists(crt) and os.path.exists(key):
-        return crt, key
+def make_cert():
+    """Selbstsigniertes Zertifikat für einen Agent (10 Jahre). Gibt (Zertifikat, Schlüssel) als PEM zurück."""
     from cryptography import x509
     from cryptography.hazmat.primitives import hashes, serialization
     from cryptography.hazmat.primitives.asymmetric import ec
     from cryptography.x509.oid import NameOID
 
-    os.makedirs(TLS_DIR, mode=0o700, exist_ok=True)
     pk = ec.generate_private_key(ec.SECP256R1())
     name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "hangar-agent")])
     now = datetime.datetime.now(datetime.timezone.utc)
@@ -36,11 +34,23 @@ def ensure_agent_cert():
             .not_valid_before(now - datetime.timedelta(days=1)).not_valid_after(now + datetime.timedelta(days=3650))
             .add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=True)
             .sign(pk, hashes.SHA256()))
+    key = pk.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption())
+    return cert.public_bytes(serialization.Encoding.PEM), key
+
+
+def ensure_agent_cert():
+    """Selbstsigniertes Zertifikat für den Agent (einmalig, 10 Jahre). Das Dashboard merkt es sich beim ersten Kontakt."""
+    crt, key = os.path.join(TLS_DIR, "agent.crt"), os.path.join(TLS_DIR, "agent.key")
+    if os.path.exists(crt) and os.path.exists(key):
+        return crt, key
+    os.makedirs(TLS_DIR, mode=0o700, exist_ok=True)
+    cert_pem, key_pem = make_cert()
     with open(os.open(key, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "wb") as f:
-        f.write(pk.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
+        f.write(key_pem)
     with open(crt, "wb") as f:
-        f.write(cert.public_bytes(serialization.Encoding.PEM))
-    fp = cert.fingerprint(hashes.SHA256()).hex(":").upper()
+        f.write(cert_pem)
+    d = hashlib.sha256(ssl.PEM_cert_to_DER_cert(cert_pem.decode())).hexdigest().upper()
+    fp = ":".join(d[i:i + 2] for i in range(0, len(d), 2))
     print(f"Hangar agent: neues HTTPS-Zertifikat erzeugt, SHA-256 {fp}", flush=True)
     return crt, key
 

@@ -56,11 +56,29 @@ Emergency switch (not recommended): `RUN_AS_ROOT=1` in `.env`.
   something answers.
 - Over Tailscale everything is encrypted by WireGuard anyway. That is still the recommended setup.
 
+## Installing the agent from the setup assistant
+
+- Hangar copies the agent code, the agent token and a certificate it just created to `~/.hangar-agent-setup` of the
+  SSH user (only that user can read it), over SSH.
+- It runs the installer itself only if that user is root or has `sudo` without a password. Otherwise you run one line.
+  The installer runs **as root from that home folder**: whoever controls that user account could change the script
+  before you run it, or read the token. Run the line soon, and only on devices you trust.
+- The folder is deleted after a successful install and when you press Cancel.
+- Hangar only accepts the certificate it created. Until the new agent answers with it, no token is sent.
+- If Docker is missing, the installer asks before running the official script from get.docker.com.
+
+## Connecting Proxmox from the setup assistant
+
+"Connect automatically" runs `pveum` over SSH as root: user `hangar@pve` with the role `PVEAuditor` (read only) and a
+new API token. The token secret is stored in `data/setup.json` (readable only by Hangar) and is never sent to the
+browser. Disconnecting removes it from Hangar; delete the token in Proxmox yourself.
+
 ## Signing in
 
 - One admin account. Password hashed with scrypt, rate-limited sign-in, signed HttpOnly session cookies, optional
   TOTP and passkeys.
-- Restart, shutdown, terminal, Proxmox permission setup and certificate resets need a sign-in from the last 10 minutes.
+- Restart, shutdown, terminal, adding a device with a password, installing agents, connecting Proxmox, Proxmox permission setup and
+  certificate resets need a sign-in from the last 10 minutes.
 - Use HTTPS for the dashboard itself (`tailscale serve --bg <port>` gives you a real certificate), especially when
   you sign in from the LAN.
 
@@ -72,11 +90,12 @@ Emergency switch (not recommended): `RUN_AS_ROOT=1` in `.env`.
 - **One agent token for all agents.** If one agent host is compromised, its `.env` holds the token that the other
   agents accept too. Per-host tokens are planned.
 - The Proxmox token can start/stop/reboot VMs once you ran "set up permissions".
-- First contact is trusted (TOFU). Add devices while you are in your own network or tailnet.
+- First contact is trusted (TOFU), except for agents installed from the assistant. Add devices while you are in your
+  own network or tailnet.
 - The dashboard runs with `network_mode: host` (Wake-on-LAN, real client IPs) and `pid: host` (per-container
   stats). Both are needed for features, and both give an attacker more to look at, though not root.
 - Keep ports 8080 (or yours) and 8765 inside your LAN or tailnet. Never forward them on your router.
-- Secrets live in `.env` and `data/`. Both are git-ignored. Back up `data/` (login, history, SSH key,
+- Secrets live in `.env` and `data/` (including a Proxmox token connected in the assistant). Both are git-ignored. Back up `data/` (login, history, SSH key,
   certificates).
 
 ## Web interface discovery (network tab)

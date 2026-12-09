@@ -51,8 +51,8 @@ const I18N = {
     vmsEntered: "{n} VM eingetragen", vmsEnteredPl: "{n} VMs eingetragen",
     groupHint: "Werte des Hosts selbst und alle übrigen VMs erscheinen, sobald das Proxmox-Token eingetragen ist.",
     groupHintLong: "Für die Werte des Proxmox-Hosts selbst (CPU, RAM, Speicher) und eine Liste aller VMs das Proxmox-Token anlegen und in config.yml unter <code>proxmox:</code> eintragen (siehe README).",
-    guestHint: "Für Container, Disk und Netzwerk einen Agent auf der VM starten.",
-    guestHintLong: "Werte von Proxmox. Für Container, Disk, Netzwerk und Dienste einen Agent auf dieser VM starten und in config.yml unter hosts mit <code>vmid: {id}</code> eintragen.",
+    guestHint: "Für Container, Disk und Netzwerk: die VM unter Einrichtung → Geräte hinzufügen und den Agent installieren.",
+    guestHintLong: "Werte von Proxmox. Für Container, Disk, Netzwerk und Dienste diese VM unter Einrichtung → Geräte hinzufügen und dort den Agent installieren. Hangar erkennt von selbst, dass es dieselbe Maschine ist.",
     ramAssigned: "RAM zugewiesen: {v}", assigned: "{v} zugewiesen", ofCores: "von {n} Kernen",
     typeOn: "{type} auf {parent}", agent: "Agent", host: "Host", proxmox: "Proxmox", storage: "Speicher",
     servicesOnMachine: "Dienste auf dieser Maschine", noServices: "Keine Dienste in config.yml eingetragen.",
@@ -74,8 +74,8 @@ const I18N = {
     ps_estimated: "geschätzt", ps_rapl: "CPU-Paket (RAPL)", ps_plug: "Steckdose",
     r15m: "15 min", r1h: "1 h", r6h: "6 h", r24h: "24 h", r7d: "7 T", r30d: "30 T",
     d: "T", h: "h", min: "min",
-    device: "Gerät", reachability: "Erreichbarkeit", macFor: "für Wake-on-LAN", capabilities: "Fähigkeiten", recheck: "Erneut prüfen",
-    capsNone: "Noch nicht geprüft.", deviceHint: "Gerät ohne Hangar-Agent: Status per Ping, Aufwecken, Terminal und Neustart über SSH. Für CPU, RAM und Container den Agent installieren.",
+    device: "Gerät", reachability: "Erreichbarkeit", macFor: "für Wake-on-LAN", capabilities: "Fähigkeiten", recheck: "Erneut prüfen", deviceSetup: "Mehr einrichten", wolTailscale: "Für Wake-on-LAN braucht Hangar die Adresse aus dem Heimnetz: Gerät in der Einrichtung bearbeiten.",
+    capsNone: "Noch nicht geprüft.", capsWatch: "Nur An/Aus-Status, keine Anmeldung eingerichtet.", deviceHint: "Gerät ohne Agent: Hangar sieht, ob es erreichbar ist. Was sonst noch geht und der nächste Schritt stehen in der Einrichtung.",
     wolBlocked: "Von diesem Host aus nicht möglich (siehe Einrichtung → Selbsttest).",
     capk_wol: "Wake-on-LAN", capk_power: "Neustart/Aus", capk_smart: "SMART", capk_fans: "Lüfter", capk_docker: "Docker",
     capst_ok: "verfügbar", capst_partial: "eingeschränkt", capst_off: "nicht verfügbar", capst_unknown: "unbekannt",
@@ -125,8 +125,8 @@ const I18N = {
     vmsEntered: "{n} VM configured", vmsEnteredPl: "{n} VMs configured",
     groupHint: "Host values and all other VMs appear once the Proxmox token is configured.",
     groupHintLong: "To see the Proxmox host's own values (CPU, RAM, storage) and all VMs, create the Proxmox token and add it to config.yml under <code>proxmox:</code> (see README).",
-    guestHint: "Start an agent on the VM for containers, disk and network.",
-    guestHintLong: "Values from Proxmox. For containers, disk, network and services, start an agent on this VM and add it to config.yml under hosts with <code>vmid: {id}</code>.",
+    guestHint: "For containers, disk and network: add the VM under Setup → Devices and install the agent.",
+    guestHintLong: "Values from Proxmox. For containers, disk, network and services add this VM under Setup → Devices and install the agent there. Hangar recognises by itself that it is the same machine.",
     ramAssigned: "RAM assigned: {v}", assigned: "{v} assigned", ofCores: "of {n} cores",
     typeOn: "{type} on {parent}", agent: "Agent", host: "Host", proxmox: "Proxmox", storage: "Storage",
     servicesOnMachine: "Services on this machine", noServices: "No services configured in config.yml.",
@@ -148,8 +148,8 @@ const I18N = {
     ps_estimated: "estimated", ps_rapl: "CPU package (RAPL)", ps_plug: "smart plug",
     r15m: "15 min", r1h: "1 h", r6h: "6 h", r24h: "24 h", r7d: "7 d", r30d: "30 d",
     d: "d", h: "h", min: "min",
-    device: "Device", reachability: "Reachability", macFor: "for Wake-on-LAN", capabilities: "Capabilities", recheck: "Check again",
-    capsNone: "Not checked yet.", deviceHint: "Device without a Hangar agent: status via ping, wake-up, terminal and restart via SSH. Install the agent for CPU, RAM and containers.",
+    device: "Device", reachability: "Reachability", macFor: "for Wake-on-LAN", capabilities: "Capabilities", recheck: "Check again", deviceSetup: "Set up more", wolTailscale: "Wake-on-LAN needs the home network address: edit the device in the setup.",
+    capsNone: "Not checked yet.", capsWatch: "On/off status only, no sign-in set up.", deviceHint: "Device without an agent: Hangar sees whether it is reachable. What else is possible, and the next step, is in the setup.",
     wolBlocked: "Not possible from this host (see Setup → self-test).",
     capk_wol: "Wake-on-LAN", capk_power: "Restart/off", capk_smart: "SMART", capk_fans: "Fans", capk_docker: "Docker",
     capst_ok: "available", capst_partial: "limited", capst_off: "not available", capst_unknown: "unknown",
@@ -590,7 +590,8 @@ function buildMachines(d) {
     for (const g of n.guests || []) {
       const h = d.hosts.find((h) => !used.has(h.name) && (
         (h.vmid != null && h.vmid === g.vmid) ||
-        (h.vmid == null && (norm(h.name) === norm(g.name) || (h.online && norm(h.stats.hostname) === norm(g.name))))));
+        (h.vmid == null && ((h.mac && (g.macs || []).includes(norm(h.mac)))
+          || norm(h.name) === norm(g.name) || (h.online && norm(h.stats.hostname) === norm(g.name))))));
       if (h) { used.add(h.name); alias.set(`host:${h.name}`, `vm:${n.name}:${g.vmid}`); }
       const vm = add({ id: `vm:${n.name}:${g.vmid}`, kind: "guest", name: h ? h.name : g.name, guest: g, host: h || null,
         parent: node, nodeData: n });
@@ -747,10 +748,12 @@ function capBadge(c) {
   const st = c?.state || "unknown";
   return status(st === "ok" ? "good" : "idle", t("capst_" + st), true);
 }
-const capKnown = (c) => c && c.code !== "not_checked";
-function capChips(caps) {
+const capKnown = (c) => c && c.code !== "not_checked" && c.code !== "virtual";   // in VMs gibt es das nicht: weglassen
+// Ohne Anmeldung gibt es nichts zu prüfen: dann nicht "Noch nicht geprüft" behaupten
+const capsEmpty = (dv) => `<p class="muted">${t(dv && !dv.ssh ? "capsWatch" : "capsNone")}</p>`;
+function capChips(caps, dv) {
   const ks = CAP_KEYS.filter((k) => capKnown(caps?.[k]));
-  if (!ks.length) return `<p class="muted">${t("capsNone")}</p>`;
+  if (!ks.length) return capsEmpty(dv);
   return `<div class="cap-chips">${ks.map((k) => `<span class="cap-chip ${caps[k].state === "ok" ? "ok" : ""}" title="${esc(capText(caps[k]))}">
     ${caps[k].state === "ok" ? icon("check") : icon("minus")}${capLabel(k)}</span>`).join("")}</div>`;
 }
@@ -765,7 +768,7 @@ function deviceCard(m) {
   return cardOpen(m, dv.name, sub, on ? status("good", t("online"), true) : status("critical", t("offline"), true)) + `
     <div class="facts">${on && dv.ms != null ? `<span>${icon("clock")}<b>${t("ms", { n: dv.ms })}</b></span>` : ""}
       ${dv.mac ? `<span>${icon("net")}<b>${esc(dv.mac)}</b></span>` : ""}${dv.ssh ? `<span>${icon("terminal")}<b>SSH</b></span>` : ""}</div>
-    ${capChips(dv.caps)}
+    ${capChips(dv.caps, dv)}
     ${wake ? `<div class="card-actions">${wake}</div>` : ""}</div>`;
 }
 function deviceDetail(m) {
@@ -777,8 +780,9 @@ function deviceDetail(m) {
       ${statTile("power", "MAC", dv.mac ? `<span class="selectable mac">${esc(dv.mac)}</span>` : "–", t("macFor"), false, "var(--accent-ui)")}
     </div>
     ${powerSection(m)}
-    ${sectionTitle("shield", t("capabilities"))}<div class="card cap-card">${capRows(dv.caps, CAP_KEYS) || `<p class="muted">${t("capsNone")}</p>`}
-      <div class="card-actions"><button type="button" class="btn small" data-dev-check="${esc(m.id)}">${icon("restart")}${t("recheck")}</button></div>
+    ${sectionTitle("shield", t("capabilities"))}<div class="card cap-card">${capRows(dv.caps, CAP_KEYS) || capsEmpty(dv)}
+      <div class="card-actions"><button type="button" class="btn small primary" data-wz="device" data-name="${esc(dv.name)}">${icon("wand")}${t("deviceSetup")}</button>
+        <button type="button" class="btn small" data-dev-check="${esc(m.id)}">${icon("restart")}${t("recheck")}</button></div>
       <p class="hint">${t("deviceHint")}</p></div>
     ${servicesBlock(m)}`;
 }
@@ -2006,14 +2010,14 @@ function wakeButton(m, cls = "") {
 function powerSection(m) {
   const P = pw(), parts = [];
   // Wake-on-LAN: physische Maschinen (Proxmox-Node, Host ohne VM), nicht der Dashboard-Host selbst
-  const wolable = P.wol_enabled && (m.kind === "node" || m.kind === "device" || (m.host && !m.parent && !m.host.stats?.virtual && !isLocalHost(m)));
+  const wolable = P.wol_enabled && (m.kind === "node" || (m.kind === "device" && !m.device.wol_na) || (m.host && !m.parent && !m.host.stats?.virtual && !isLocalHost(m)));
   if (wolable) {
     const e = P.wol?.[m.id], on = online(m);
     parts.push(`<div class="pw-row"><div><b>${t("wolTitle")}</b><p class="muted">${e
-      ? `MAC <code class="selectable">${esc(e.mac)}</code>${e.ip ? ` · ${esc(e.ip)}` : ""}` : t("wolNone")}${!e && !on ? "" : ""}</p>
-      ${!e ? `<p class="hint">${t("wolDetectHint")}</p>` : ""}</div>
+      ? `MAC <code class="selectable">${esc(e.mac)}</code>${e.ip ? ` · ${esc(e.ip)}` : ""}` : t("wolNone")}</p>
+      ${!e ? `<p class="hint">${t(m.device?.tailscale_only ? "wolTailscale" : "wolDetectHint")}</p>` : ""}</div>
       <div class="btns">${e ? pBtn("wake", m.id, "power", t("wake"), on ? "" : "primary") : ""}
-        ${on ? pBtn("wol-detect", m.id, "net", e ? t("wolRedetect") : t("wolDetect"), e ? "" : "primary") : ""}
+        ${on && !m.device?.tailscale_only ? pBtn("wol-detect", m.id, "net", e ? t("wolRedetect") : t("wolDetect"), e ? "" : "primary") : ""}
         ${e ? pBtn("wol-forget", m.id, "x", t("wolForget")) : ""}</div></div>`);
   }
   if (P.actions_enabled) {

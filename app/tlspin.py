@@ -98,6 +98,16 @@ def remember(url, pem):
         return pins[key]
 
 
+def replace(url, pem):
+    """Zertifikat setzen, das Hangar selbst erzeugt hat (Agent über den Assistenten installiert)."""
+    key = key_of(url)
+    with _lock:
+        pins = load()
+        pins[key] = {"pem": pem, "sha256": fingerprint(pem), "added": int(time.time())}
+        _save(pins)
+        log.warning("HTTPS-Zertifikat von %s gesetzt (SHA-256 %s)", key, pins[key]["sha256"])
+
+
 def forget(key):
     with _lock:
         pins = load()
