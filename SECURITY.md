@@ -23,13 +23,16 @@ and the helper understands exactly these requests:
 - list containers (only name, image, state, ports, networks, compose project; **no** environment variables, mounts or other labels)
 - Docker version
 - start / stop / restart a container: only if allowed (`HELPER_ACTIONS`), never Hangar's own containers
+- update a container (`updates`, off unless allowed): pull the same image again and re-create *the same container with its own
+  configuration* (rolled back on failure, never Hangar's own containers, never images pinned by digest). This is the one
+  place where the helper creates containers, which is why it is a separate permission
 - reboot / shut down the host: only if allowed
 - read the CPU energy counter (RAPL)
 
-Everything else (create containers, exec, images, volumes, copying files out of containers, inspecting
-containers) does not exist in the helper. See `app/helper.py`.
+Everything else (starting new or different containers, exec, other images, volumes, copying files out of containers,
+inspecting containers) does not exist in the helper. See `app/helper.py`.
 
-The helper on the dashboard host allows `containers,power` by default, so the buttons you switch on in the setup
+The helper on the dashboard host allows `containers,power,updates` by default, so the buttons you switch on in the setup
 assistant work. The buttons still need `features.*` and the host's `actions` in config.yml. To narrow it down, set
 `HANGAR_HELPER_ACTIONS=` (nothing) or `=containers` in `.env`. On agent hosts the helper allows exactly
 `AGENT_ACTIONS` (empty by default).
@@ -111,3 +114,12 @@ Rules are enforced by the server. The app lock is a signed cookie that expires w
 1–60 minutes; without it no data is served. Unlocking does not count as confirming an action. Changing the rules,
 two-factor or passkeys always needs a passkey or password plus code (a code alone is not enough). With "passkey only"
 for the app lock, password plus code remains as a way back in. The widget token is unaffected (read-only summary).
+
+## Agent updates push code
+
+"Update agent" sends the dashboard's `app/` folder to the agent (`POST /agent/update`, token, HTTPS with the pinned
+certificate), which stores it in `/data/app-update` and restarts into it. That means whoever holds the agent token and
+`AGENT_ACTIONS=updates` can run code as the agent's unprivileged user (no root, no Docker socket) on that host. It is
+off by default, needs a fresh sign-in in the dashboard, and the agent refuses anything that is not a plain `app/` tree
+with a newer version, falls back to the image if the new code does not import, and never updates the helper.
+

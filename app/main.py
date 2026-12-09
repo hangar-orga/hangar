@@ -21,7 +21,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from fastapi.staticfiles import StaticFiles
 
-from . import alerts, auth, demo, hoststats, i18n, netinfo, power, sensors, setup, speedtest, terminal, tlspin, widgetcfg
+from . import alerts, auth, demo, hoststats, i18n, netinfo, power, selfupdate, sensors, setup, speedtest, terminal, tlspin, updates, version, widgetcfg
 from .auth import COOKIE, ELEV_COOKIE, LOCK_COOKIE, AuthStore, make_router, require_elevated, set_cookie
 from .historydb import HistoryDB
 
@@ -57,7 +57,7 @@ def load_config():
 # ---------------------------------------------------------------- Sammler
 async def fetch_agent(client, host):
     if host.get("local"):
-        return await asyncio.to_thread(hoststats.collect)
+        return {**await asyncio.to_thread(hoststats.collect), "version": version.VERSION}
     r = await tlspin.agent_request(host["agent"], "GET", "/agent/stats", AGENT_TOKEN, timeout=5)
     r.raise_for_status()
     return r.json()
@@ -451,11 +451,12 @@ def host_actions(cfg, h, stats):
     Lokal zusätzlich nur, wenn der Selbsttest nicht ergeben hat, dass es auf diesem Host gar nicht geht."""
     feats = cfg.get("features") or {}
     have = h.get("actions", []) if h.get("local") else (stats or {}).get("actions", [])
-    allowed = {"containers": feats.get("container_actions", False), "power": feats.get("power_actions", False)}
+    allowed = {"containers": feats.get("container_actions", False), "power": feats.get("power_actions", False),
+               "updates": feats.get("updates", False)}
     out = [a for a in have if allowed.get(a)]
     if h.get("local"):
         caps = setup.local_caps()
-        out = [a for a in out if not setup.cap_off(caps, {"containers": "docker", "power": "power"}[a])]
+        out = [a for a in out if not setup.cap_off(caps, {"containers": "docker", "power": "power", "updates": "docker"}[a])]
     return out
 
 
@@ -511,6 +512,7 @@ async def lifespan(_app):
         task = asyncio.create_task(state.loop())
         asyncio.create_task(initial_selftest())
         asyncio.create_task(speed_scheduler())
+        asyncio.create_task(updates.scheduler(lambda: state.cfg, lambda: state.snapshot, AGENT_TOKEN, DEMO))
     yield
     if task:
         task.cancel()
@@ -556,7 +558,7 @@ def agent_stats(x_agent_token: str = Header(default="")):
     if not AGENT_TOKEN or not hmac.compare_digest(x_agent_token, AGENT_TOKEN):
         raise HTTPException(401, "falsches oder fehlendes Token")
     extra = {"install_id": os.environ["AGENT_INSTALL_ID"]} if os.environ.get("AGENT_INSTALL_ID") else {}
-    return {**hoststats.collect(), "actions": AGENT_ACTIONS, **extra}
+    return {**hoststats.collect(), "actions": AGENT_ACTIONS, "version": version.VERSION, **extra}
 
 
 @app.get("/agent/capabilities")
@@ -591,6 +593,42 @@ async def agent_speed_up(request: Request, x_agent_token: str = Header(default="
     async for chunk in request.stream():
         n += len(chunk)
     return {"bytes": n}
+
+
+@app.post("/agent/containers/{name}/update")
+def agent_container_update(name: str, check: bool = False, x_agent_token: str = Header(default="")):
+    _agent_auth(x_agent_token)
+    if "updates" not in AGENT_ACTIONS:
+        raise HTTPException(403, "Updates sind auf diesem Host aus (AGENT_ACTIONS=updates setzen).")
+    try:
+        return hoststats.container_update(name, check)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except LookupError as e:
+        raise HTTPException(404, str(e))
+    except PermissionError as e:
+        raise HTTPException(403, str(e))
+    except (RuntimeError, httpx.HTTPError, OSError) as e:
+        raise HTTPException(502, str(e))
+
+
+@app.post("/agent/update")
+async def agent_code_update(request: Request, x_agent_token: str = Header(default="")):
+    """Neuen Hangar-Code vom Dashboard annehmen und neu starten (siehe selfupdate.py)."""
+    _agent_auth(x_agent_token)
+    if "updates" not in AGENT_ACTIONS:
+        raise HTTPException(403, "Updates sind auf diesem Host aus (AGENT_ACTIONS=updates setzen).")
+    data = b""
+    async for chunk in request.stream():
+        data += chunk
+        if len(data) > selfupdate.MAX_BYTES:
+            raise HTTPException(413, "Update-Paket zu groß.")
+    try:
+        new = await asyncio.to_thread(selfupdate.apply, data)
+    except ValueError as e:
+        raise HTTPException(409, str(e))
+    asyncio.get_running_loop().call_later(1.5, os._exit, 0)      # Docker startet den Agent neu (restart: unless-stopped)
+    return {"ok": True, "version": new}
 
 
 @app.post("/agent/containers/{name}/{action}")
@@ -985,6 +1023,64 @@ if MODE == "dashboard":
         except ValueError as e:
             raise HTTPException(400, str(e))
         return _speed_info()
+
+    # ---- Updates (Container aller Hosts, Hangar-Agents), von Hand oder zur eingestellten Uhrzeit
+    def _updates_info():
+        cfg, snap = state.cfg or {}, state.snapshot or {}
+        st = updates.state()
+        cur = version.parse(version.VERSION)
+        hosts = []
+        for h in snap.get("hosts", []):
+            stats = h.get("stats") or {}
+            ok = "updates" in (h.get("actions") or []) or DEMO
+            v = stats.get("version")
+            hosts.append({"name": h["name"], "online": h.get("online"), "local": h.get("local"), "allowed": ok, "version": v,
+                          "outdated": bool(not h.get("local") and h.get("online") and (not v or version.parse(v) < cur)),
+                          "containers": [{"name": c["name"], "image": c.get("image", ""), "state": c.get("state"),
+                                          "key": f"{h['name']}|{c['name']}"} for c in stats.get("containers") or [] if not c.get("protected")]})
+        return {"settings": updates.settings(), "version": version.VERSION, "hosts": hosts, "enabled": bool(_feats().get("updates")) or DEMO, **st}
+
+    @app.get("/api/updates")
+    def updates_info():
+        return _updates_info()
+
+    class UpdateRun(BaseModel):
+        items: list[list[str]] = []        # [[host, container | "@agent"], ...]; leer = alles, was geht
+        check: bool = False
+
+    @app.post("/api/updates/run")
+    async def updates_run(body: UpdateRun, request: Request):
+        require_elevated(auth_store, request, auth_enabled, "containers")
+        if not _feats().get("updates") and not DEMO:
+            raise HTTPException(403, "Updates sind ausgeschaltet. Einschalten unter Einstellungen → Funktionen.")
+        info = _updates_info()
+        ok_hosts = {h["name"]: h for h in info["hosts"] if h["allowed"] or DEMO}
+        items = [(a, b) for a, b in (tuple(i[:2]) for i in body.items if len(i) >= 2) if a in ok_hosts]
+        if not body.items:
+            items = [(h["name"], c["name"]) for h in ok_hosts.values() if h["online"] for c in h["containers"]]
+            if not body.check:
+                items += [(h["name"], updates.AGENT) for h in ok_hosts.values() if h["outdated"] and h["online"]]
+        if not items:
+            raise HTTPException(400, "Nichts zu aktualisieren: Updates sind auf keinem Host erlaubt (AGENT_ACTIONS=updates).")
+        if updates._lock.locked():
+            raise HTTPException(409, "Es läuft schon ein Update.")
+        asyncio.create_task(updates.run(items, (state.cfg or {}).get("hosts", []), AGENT_TOKEN, check=body.check, demo=DEMO))
+        return {"started": True, "total": len(items)}
+
+    class UpdateSettings(BaseModel):
+        enabled: bool
+        time: str = "04:00"
+        containers: dict = {}
+        agents: bool = False
+
+    @app.post("/api/updates/settings")
+    def updates_settings(body: UpdateSettings, request: Request):
+        require_elevated(auth_store, request, auth_enabled, "containers")
+        try:
+            updates.save_settings(body.enabled, body.time, body.containers, body.agents)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        return _updates_info()
 
     @app.get("/api/alerts")
     def alerts_info():

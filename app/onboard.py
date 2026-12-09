@@ -303,6 +303,7 @@ class AgentReq(BaseModel):
     name: str
     containers: bool = False
     power: bool = False
+    updates: bool = False
     lang: str = "de"
 
 
@@ -323,7 +324,7 @@ def register(r, state, auth_store, auth_enabled, agent_token_fn):
     @r.post("/agent")
     async def install_agent(body: AgentReq, request: Request):
         require_elevated(auth_store, request, auth_enabled)
-        actions = [a for a, on in (("containers", body.containers), ("power", body.power)) if on]
+        actions = [a for a, on in (("containers", body.containers), ("power", body.power), ("updates", body.updates)) if on]
         log.warning("Agent-Installation auf %s gestartet (Rechte: %s, von %s)", body.name, actions or "keine", who(request))
         try:
             return await start_install(body.name, actions, body.lang, agent_token_fn(), poke)

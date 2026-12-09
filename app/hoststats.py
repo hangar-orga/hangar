@@ -317,6 +317,16 @@ def container_action(name, action):
     return docker_action_direct(name, action)
 
 
+def container_update(name, check_only=False):
+    """Image ziehen und (ohne check_only) den Container neu anlegen. Über den Helfer, der "updates" erlauben muss."""
+    if not _NAME_RE.match(name):
+        raise ValueError("ungültiger Containername")
+    if use_helper():
+        return helper_call("POST", f"/docker/containers/{name}/update?check={'true' if check_only else 'false'}", timeout=1800)
+    from . import dockerupdate
+    return (dockerupdate.check if check_only else dockerupdate.update)(name)
+
+
 def docker_action_direct(name, action):
     if action not in CONTAINER_ACTIONS:
         raise ValueError(f"unbekannte Aktion {action}")

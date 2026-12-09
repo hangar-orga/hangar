@@ -46,7 +46,7 @@ services:
       MODE: helper
       # What the helper allows at most. The buttons still need features.* and the host's "actions" in config.yml.
       # Lock it down further with HANGAR_HELPER_ACTIONS= (nothing) or =containers in .env.
-      HELPER_ACTIONS: ${HANGAR_HELPER_ACTIONS-containers,power}
+      HELPER_ACTIONS: ${HANGAR_HELPER_ACTIONS-containers,power,updates}
     network_mode: none
     pid: host                      # only for reboot/shutdown (signal to systemd)
     read_only: true

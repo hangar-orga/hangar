@@ -8,16 +8,20 @@ auf dem Host. Deshalb bekommt die Weboberfläche den Socket nicht mehr. Sie frag
       GET  /docker/version                         Docker-Version (Selbsttest)
       POST /docker/containers/{name}/{action}      start, stop, restart (nur wenn HELPER_ACTIONS "containers" enthält,
                                                    nie für geschützte Container wie Hangar selbst)
+      POST /docker/containers/{name}/update        Image ziehen und Container neu anlegen (nur mit "updates",
+                                                   siehe dockerupdate.py; nie für geschützte Container)
       POST /power/{action}                         reboot, shutdown (nur mit "power" in HELPER_ACTIONS)
       GET  /rapl                                   Energiezähler der CPU (auf neuen Kerneln nur für root lesbar)
-Neue Container anlegen, Dateien aus Containern holen, Umgebungsvariablen (Passwörter!) anderer Container lesen,
-Images, Volumes, exec … sind damit nicht möglich.
+Ohne "updates" in HELPER_ACTIONS (Standard auf Agents) sind neue Container, Images, Volumes und exec nicht möglich;
+auch mit "updates" gibt es nur: dasselbe Image neu ziehen und denselben Container mit gleicher Konfiguration neu anlegen.
+Dateien aus Containern holen oder Umgebungsvariablen anderer Container lesen geht nie.
 """
 import os
 
+import httpx
 from fastapi import FastAPI, HTTPException
 
-from . import hoststats, power
+from . import dockerupdate, hoststats, power
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 ACTIONS = {a for a in os.environ.get("HELPER_ACTIONS", "").replace(" ", "").split(",") if a}
@@ -53,6 +57,27 @@ def docker_version():
         raise HTTPException(403, "docker_perm")
     except (OSError, RuntimeError) as e:
         raise HTTPException(502, f"Docker: {e}")
+
+
+def _updates(fn, name, *a):
+    if "updates" not in ACTIONS:
+        raise HTTPException(403, "Updates sind auf diesem Host aus.")
+    try:
+        return fn(name, *a)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    except LookupError as e:
+        raise HTTPException(404, str(e))
+    except PermissionError as e:
+        raise HTTPException(403, str(e))
+    except (OSError, RuntimeError, httpx.HTTPError) as e:
+        raise HTTPException(502, str(e) if isinstance(e, RuntimeError) else f"Docker: {e}")
+
+
+@app.post("/docker/containers/{name}/update")
+def docker_update(name: str, check: bool = False):
+    """Image ziehen; ohne check=1 den Container bei neuem Image neu anlegen (siehe dockerupdate.py)."""
+    return _updates(dockerupdate.check if check else dockerupdate.update, name)
 
 
 @app.post("/docker/containers/{name}/{action}")

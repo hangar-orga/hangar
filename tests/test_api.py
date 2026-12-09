@@ -118,3 +118,13 @@ def test_speedtest_due_and_agent_stream(monkeypatch, tmp_path):
     assert not speedtest.due()
     assert speedtest.stream_down(999)[0] == speedtest.MAX_AGENT_MB
     assert speedtest.mbit(125_000_000, 1) == 1000.0
+
+
+def test_updates_api_demo(c):
+    c.post("/api/auth/login", json={"username": "admin", "password": "a-long-password"})
+    info = c.get("/api/updates").json()
+    assert info["enabled"] and info["hosts"] and info["settings"]["enabled"] is False
+    assert c.post("/api/updates/settings", json={"enabled": True, "time": "03:15", "containers": {"pi-ha|beszel": True}, "agents": True}).json()["settings"]["time"] == "03:15"
+    assert c.post("/api/updates/settings", json={"enabled": True, "time": "nope"}).status_code == 400
+    assert c.post("/api/updates/run", json={"items": [], "check": True}).json()["started"]
+    c.post("/api/updates/settings", json={"enabled": False, "time": "04:00"})
