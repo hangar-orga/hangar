@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.17-alpha – services keep themselves up to date
+
+- New: "Detect services automatically" on the Services tab. Hangar finds the web interfaces on every host with an agent
+  and keeps the list itself: named after the container that publishes the port, otherwise the page title; new
+  containers appear, removed ones disappear. Entries in config.yml win, any entry can be hidden (x), and "Copy as YAML"
+  gives you the list for config.yml if you want to pin it. Nothing is written to config.yml (it stays yours)
+
 ## 0.2.16-alpha – updates
 
 - New: "Updates" tab: update the Docker containers on all hosts and the Hangar agents, by hand (per container, "check

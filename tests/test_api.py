@@ -128,3 +128,12 @@ def test_updates_api_demo(c):
     assert c.post("/api/updates/settings", json={"enabled": True, "time": "nope"}).status_code == 400
     assert c.post("/api/updates/run", json={"items": [], "check": True}).json()["started"]
     c.post("/api/updates/settings", json={"enabled": False, "time": "04:00"})
+
+
+def test_services_auto_toggle(c):
+    c.post("/api/auth/login", json={"username": "admin", "password": "a-long-password"})
+    assert c.post("/api/services/auto", json={"enabled": True}).json()["enabled"] is True
+    assert c.post("/api/services/auto", json={"hide": "http://x:1"}).json()["hidden"] == ["http://x:1"]
+    assert c.post("/api/services/auto", json={"reset": True}).json()["hidden"] == []
+    assert "services:" in c.get("/api/services/auto/yaml").json()["yaml"]
+    c.post("/api/services/auto", json={"enabled": False})

@@ -41,6 +41,8 @@ const I18N = {
     updAutoCt: "Automatisch", updLog: "Verlauf", updNoLog: "Noch nichts aktualisiert.", updProgress: "Aktualisiere {a} von {b}: {c}", updStarted: "Gestartet",
     updRes_updated: "aktualisiert", updRes_current: "war aktuell", updRes_available: "Update verfügbar", updRes_failed: "fehlgeschlagen", updAutoRun: "automatisch", updSaved: "Gespeichert", updNoCt: "Keine Container.",
     updConfirm: "Container jetzt aktualisieren? Sie werden kurz neu gestartet.", updConfirmAll: "Alle Container und veralteten Agents jetzt aktualisieren? Sie werden kurz neu gestartet.",
+    svcAuto: "Dienste automatisch erkennen", svcAutoHint: "Hangar sucht die Weboberflächen auf deinen Hosts und pflegt diese Liste selbst. Einträge aus config.yml haben Vorrang.",
+    svcYaml: "Als YAML kopieren", svcHidden: "{n} ausgeblendet · zurücksetzen", svcHide: "Ausblenden", svcHiddenDone: "Ausgeblendet", svcYamlDone: "{n} Dienste als YAML kopiert (für config.yml)", svcNoneYet: "Noch nichts gefunden. Es dauert einen Moment, bis die Hosts ihre Weboberflächen gemeldet haben.",
     speedTitle: "Geschwindigkeit", speedIntro: "Misst nur auf Abruf oder im gewählten Abstand – nie dauerhaft. Jeder Test überträgt kurz einige Dutzend MB.",
     speedInternet: "Internet", speedDown: "Download", speedUp: "Upload", speedPing: "Latenz", speedNow: "Jetzt testen", speedRunning: "Test läuft …",
     speedEvery: "Automatisch", speedOff: "Aus (nur auf Abruf)", speedHours: "alle {n} Std.", speedDay: "täglich", speedWeek: "wöchentlich",
@@ -131,6 +133,8 @@ const I18N = {
     updAutoCt: "Automatic", updLog: "History", updNoLog: "Nothing updated yet.", updProgress: "Updating {a} of {b}: {c}", updStarted: "Started",
     updRes_updated: "updated", updRes_current: "was up to date", updRes_available: "update available", updRes_failed: "failed", updAutoRun: "automatic", updSaved: "Saved", updNoCt: "No containers.",
     updConfirm: "Update this container now? It restarts briefly.", updConfirmAll: "Update all containers and outdated agents now? They restart briefly.",
+    svcAuto: "Detect services automatically", svcAutoHint: "Hangar finds the web interfaces on your hosts and keeps this list up to date itself. Entries from config.yml win.",
+    svcYaml: "Copy as YAML", svcHidden: "{n} hidden · reset", svcHide: "Hide", svcHiddenDone: "Hidden", svcYamlDone: "{n} services copied as YAML (for config.yml)", svcNoneYet: "Nothing found yet. It takes a moment until the hosts report their web interfaces.",
     speedTitle: "Speed", speedIntro: "Measures only on demand or at the interval you choose – never continuously. Each test briefly transfers a few dozen MB.",
     speedInternet: "Internet", speedDown: "Download", speedUp: "Upload", speedPing: "Latency", speedNow: "Test now", speedRunning: "Testing …",
     speedEvery: "Automatic", speedOff: "Off (on demand only)", speedHours: "every {n} h", speedDay: "daily", speedWeek: "weekly",
@@ -986,7 +990,8 @@ function renderTop() {
 }
 
 function serviceTile(s) {
-  return `<a class="svc${s.up ? "" : " down"}" href="${esc(s.url)}" target="_blank" rel="noopener">
+  return `<a class="svc${s.up ? "" : " down"}${s.auto ? " auto" : ""}" href="${esc(s.url)}" target="_blank" rel="noopener">
+      ${s.auto ? `<button type="button" class="svc-hide" data-svc-hide="${esc(s.url)}" aria-label="${t("svcHide")}" title="${t("svcHide")}">${icon("x")}</button>` : ""}
       <span class="s-ic" aria-hidden="true">${esc((s.name || "?").slice(0, 1).toUpperCase())}</span>
       <span class="name">${esc(s.name)}</span><span class="group">${esc(s.group || "")}</span>
       ${s.up ? status("good", `${t("reachable")} · ${t("ms", { n: s.ms })}`) : status("critical", t("unreachable"))}</a>`;
@@ -1001,6 +1006,13 @@ function machineForService(s) {
 }
 function servicesOf(m) { return last.services.filter((s) => machineForService(s) === m); }
 
+function autoSvcBar(d) {
+  const a = d.services_auto || {};
+  return `<section class="card svc-auto"><label class="wz-toggle"><input type="checkbox" id="svc-auto-en" ${a.enabled ? "checked" : ""}>
+      <span class="sw" aria-hidden="true"></span><span><b>${t("svcAuto")}</b><small class="muted d">${t("svcAutoHint")}</small></span></label>
+    ${a.enabled ? `<div class="svc-auto-act"><button type="button" class="btn small" id="svc-yaml">${icon("link")}${t("svcYaml")}</button>
+      ${a.hidden ? `<button type="button" class="btn small ghost" id="svc-unhide">${t("svcHidden", { n: a.hidden })}</button>` : ""}</div>` : ""}</section>`;
+}
 function renderServicesPage(d) {
   const groups = new Map();
   for (const s of d.services) {
@@ -1008,15 +1020,27 @@ function renderServicesPage(d) {
     if (!groups.has(key)) groups.set(key, { m, label: m ? m.name : s.host || t("unassigned"), items: [] });
     groups.get(key).items.push(s);
   }
-  return [...groups.values()].map((g) => {
+  return autoSvcBar(d) + [...groups.values()].map((g) => {
     const up = g.items.filter((s) => s.up).length;
     return `<section><div class="svc-group-head">
         <h2>${g.m ? `${typeChip(g.m)}<a href="${href(g.m)}">${esc(g.label)} ›</a>` : esc(g.label)}</h2>
         ${g.m ? `<span class="badge">${typeLabel(g.m)}${g.m.parent ? ` · ${esc(g.m.parent.name)}` : ""}</span>` : ""}
         ${status(up === g.items.length ? "good" : "critical", t("nReachable", { a: up, b: g.items.length }), true)}</div>
       <div class="services">${g.items.map(serviceTile).join("")}</div></section>`;
-  }).join("") || `<p class="muted">${t("noServices")}</p>`;
+  }).join("") || `<p class="muted">${t(d.services_auto?.enabled ? "svcNoneYet" : "noServices")}</p>`;
 }
+document.addEventListener("click", async (e) => {
+  const hide = e.target.closest("[data-svc-hide]");
+  if (hide) { e.preventDefault(); e.stopPropagation();
+    try { await api("/api/services/auto", { hide: hide.dataset.svcHide }); toast(t("svcHiddenDone")); setTimeout(tick, 300); } catch (ex) { toast(ex.message, true); } return; }
+  if (e.target.closest("#svc-unhide")) { try { await api("/api/services/auto", { reset: true }); setTimeout(tick, 300); } catch (ex) { toast(ex.message, true); } return; }
+  if (e.target.closest("#svc-yaml")) {
+    try { const r = await api("/api/services/auto/yaml"); await copyText(r.yaml); toast(t("svcYamlDone", { n: r.count })); } catch (ex) { toast(ex.message, true); } }
+}, true);
+document.addEventListener("change", async (e) => {
+  if (e.target.id !== "svc-auto-en") return;
+  try { await api("/api/services/auto", { enabled: e.target.checked }); setTimeout(tick, 500); } catch (ex) { toast(ex.message, true); }
+});
 
 function renderErrors(list) {
   const el = $("errors");

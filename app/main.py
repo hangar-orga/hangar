@@ -12,6 +12,7 @@ import time
 from collections import deque
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Optional
 
 import httpx
 from pydantic import BaseModel
@@ -21,7 +22,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from fastapi.staticfiles import StaticFiles
 
-from . import alerts, auth, demo, hoststats, i18n, netinfo, power, selfupdate, sensors, setup, speedtest, terminal, tlspin, updates, version, widgetcfg
+from . import alerts, autoservices, auth, demo, hoststats, i18n, netinfo, power, selfupdate, sensors, setup, speedtest, terminal, tlspin, updates, version, widgetcfg
 from .auth import COOKIE, ELEV_COOKIE, LOCK_COOKIE, AuthStore, make_router, require_elevated, set_cookie
 from .historydb import HistoryDB
 
@@ -318,6 +319,13 @@ class State:
                                        "wol": {k: {"mac": v["mac"], "ip": v.get("ip")} for k, v in (power.load_settings().get("wol") or {}).items()}}}
             mods = self.cfg.get("modules") or {}
             self.snapshot["modules"] = mods
+            asup = autoservices.settings()
+            self.snapshot["services_auto"] = {"enabled": asup["enabled"], "hidden": len(asup["hidden"])}
+            if asup["enabled"]:       # Demo: dieselbe Erkennung auf den Demo-Hosts
+                found = autoservices.discover([{"name": h["name"], "online": h.get("online"), "stats": h.get("stats")} for h in self.snapshot["hosts"]],
+                                              self.snapshot.get("services", []), asup["hidden"])
+                self.snapshot["services"] = list(self.snapshot.get("services", [])) + [
+                    {**f, "up": True, "code": 200, "ms": 20 + len(f["name"])} for f in found]
             for feat, key in (("wol", "wol_enabled"), ("power_actions", "actions_enabled")):
                 if mods.get(feat) is False:
                     self.snapshot["power"][key] = False
@@ -337,6 +345,16 @@ class State:
                 asyncio.gather(*(check_service(client, s) for s in self.cfg.get("services", []))),
                 asyncio.gather(*(probe_device(d) for d in devs_cfg), return_exceptions=True),
             )
+        auto = []
+        if (self.cfg.get("modules") or {}).get("services") is not False:
+            asup = autoservices.settings()
+            if asup["enabled"]:
+                seen = [{"name": h["name"], "online": not isinstance(r, Exception), "stats": None if isinstance(r, Exception) else r}
+                        for h, r in zip(hosts_cfg, host_res)]
+                auto = autoservices.discover(seen, self.cfg.get("services", []), asup["hidden"])
+        if auto:
+            async with httpx.AsyncClient(verify=False, follow_redirects=True) as client:
+                svc_res = list(svc_res) + list(await asyncio.gather(*(check_service(client, s) for s in auto)))
         dev_web = await asyncio.gather(*(netinfo.web_ports(d.get("lan_ip") or d.get("address")) for d in devs_cfg),
                                        return_exceptions=True)
         hosts = []
@@ -367,7 +385,9 @@ class State:
         self.snapshot = {"title": self.cfg.get("title", "Hangar"), "hosts": hosts, "proxmox": proxmox,
                          "services": svc_res, "errors": errors, "updated": time.time(), "devices": devices,
                          "setup": setup_info(self.cfg), "power": await self.power_info(proxmox),
-                         "modules": self.cfg.get("modules") or {}}
+                         "modules": self.cfg.get("modules") or {},
+                         "services_auto": {"enabled": autoservices.settings()["enabled"],
+                                           "hidden": len(autoservices.settings()["hidden"])}}
 
     async def add_sensors(self, nodes, errors):
         """Temperaturen, Lüfter und SMART vom Sensor-Dienst auf dem Proxmox-Host."""
@@ -1023,6 +1043,25 @@ if MODE == "dashboard":
         except ValueError as e:
             raise HTTPException(400, str(e))
         return _speed_info()
+
+    # ---- Dienste automatisch erkennen
+    class AutoSvc(BaseModel):
+        enabled: Optional[bool] = None
+        hide: Optional[str] = None
+        unhide: Optional[str] = None
+        reset: bool = False
+
+    @app.post("/api/services/auto")
+    def services_auto(body: AutoSvc):
+        autoservices.save(body.enabled, body.hide, body.unhide, body.reset)
+        if getattr(state, "wake", None):
+            state.wake.set()
+        return autoservices.settings()
+
+    @app.get("/api/services/auto/yaml")
+    def services_auto_yaml():
+        svcs = [s for s in (state.snapshot or {}).get("services", []) if s.get("auto")]
+        return {"yaml": autoservices.yaml_of(svcs), "count": len(svcs)}
 
     # ---- Updates (Container aller Hosts, Hangar-Agents), von Hand oder zur eingestellten Uhrzeit
     def _updates_info():
