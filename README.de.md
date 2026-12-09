@@ -101,20 +101,32 @@ Proxmox braucht keinen Agent, weil Hangar mit seiner API spricht. Hangar ist fü
 
 Hangar läuft in Docker auf 64-Bit-Linux (arm64 / x86-64).
 
-| System | Dashboard | Agent |
-|---|---|---|
-| Raspberry Pi OS, Debian 13 | im täglichen Einsatz / getestet | getestet |
-| Debian 12, Ubuntu 22.04 und 24.04, Fedora 44, AlmaLinux 9, Arch, openSUSE Leap 15.6, Alpine 3.25, Kali 2026.3 | nur Installer-Probelauf | getestet (siehe unten) |
-| Home Assistant OS, LibreELEC, Batocera | nicht möglich (Appliance-Systeme ohne Docker) | nicht möglich; nur beobachten (Home Assistant OS und LibreELEC geprüft) |
+Das **Dashboard** läuft täglich auf Raspberry Pi OS und Debian 13. Auf allen anderen Systemen wurde nur der
+Installer-Probelauf geprüft.
 
-**So wurde der Agent getestet.** Jedes System wurde als frische VM unter Proxmox VE 9.3.1 aufgesetzt (Cloud-Image oder
-VM-Image des Herstellers, 1 bis 1,5 GB RAM, ohne Docker, ohne Zusätze). Hangar 0.2.12 auf Debian 13 hat die VM mit
-Benutzername und Passwort aufgenommen und den Agent mit dem Befehl des Assistenten installiert. Die Docker-Fragen wurden
-mit Ja beantwortet, Tailscale wurde nicht installiert. Danach musste der Agent CPU, Speicher und Container melden und die
-Rechte für Container und Neustart mussten erscheinen. Ergebnis: Alle Systeme der Tabelle haben bestanden. Docker kam auf
-Debian, Ubuntu, Fedora und AlmaLinux von get.docker.com, auf Arch, openSUSE, Alpine und Kali aus den Paketen der
-Distribution. Keines dieser Systeme läuft hier auf echter Hardware, getestet wurde nur als VM. Einzelheiten und die
-gefundenen Probleme stehen im [CHANGELOG](CHANGELOG.md).
+### Agent: getestete Systeme
+
+Der Agent wurde auf den folgenden Systemen getestet. Keines davon ist ein Standardsystem des Autors, deshalb wurde jedes als
+**frische VM unter Proxmox VE 9.3.1** aufgesetzt (Cloud-Image oder VM-Image des Herstellers, 1 bis 1,5 GB RAM, ohne
+Docker, getestet mit v0.2.12 bis v0.2.13). Ein Hangar auf Debian 13 hat die VM mit Benutzername und Passwort
+aufgenommen und den Agent mit dem Befehl des Assistenten installiert. Die Docker-Fragen wurden mit Ja beantwortet,
+Tailscale wurde nicht installiert. Danach musste der Agent CPU, Speicher und Container melden. Das sind reine VM-Tests,
+auf echter Hardware wurde nichts ausprobiert.
+
+| System | Agent | Hinweis |
+|---|---|---|
+| Debian 12, Debian 13 | geht | Docker von get.docker.com |
+| Ubuntu 22.04, Ubuntu 24.04 | geht | Docker von get.docker.com |
+| Fedora 44, AlmaLinux 9 | geht | Docker von get.docker.com |
+| Arch Linux | geht | Docker per pacman (get.docker.com kennt Arch nicht) |
+| openSUSE Leap 15.6 | geht | Docker per zypper (get.docker.com kennt es nicht) |
+| Alpine 3.25 | geht | Docker per apk; nutzt `doas` statt `sudo`; Neustart/Herunterfahren nicht getestet (OpenRC) |
+| Kali Linux 2026.3 | geht | Docker per apt (das offizielle Skript kennt Kali nicht) |
+| Home Assistant OS 18.4 | nein | kein SSH und kein Docker für Add-ons auf dem Host: als „Nur beobachten“ eintragen |
+| LibreELEC 12.2.1 | nein | schreibgeschütztes System, Docker nicht installierbar; SSH-Prüfung geht |
+| Batocera 44 | nicht getestet | startete in einer Proxmox-VM nicht (schwarzer Bildschirm, kein Netzwerk) |
+
+Die bei diesen Tests gefundenen Probleme stehen im [CHANGELOG](CHANGELOG.md) unter 0.2.13.
 
 Neustart / Herunterfahren braucht systemd (auf Alpine nicht vorhanden, die Knöpfe sind dort ausgeblendet). Rückmeldungen
 von anderen Systemen sind willkommen.
