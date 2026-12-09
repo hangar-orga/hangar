@@ -36,7 +36,8 @@ const C = {
 const level = (p, base = C.cpu) => (p >= 90 ? C.bad : p >= 80 ? C.warn : base);
 
 async function load() {
-  const req = new Request(`${BASE}/api/widget?token=${encodeURIComponent(WIDGET_TOKEN)}&lang=${LANG}`);
+  const req = new Request(`${BASE}/api/widget?lang=${LANG}`);
+  req.headers = { Authorization: `Bearer ${WIDGET_TOKEN}` };   // nicht in der URL: Zugriffslogs schreiben sie mit
   req.timeoutInterval = 8;
   const data = await req.loadJSON();
   Keychain.set("homelab-widget-cache", JSON.stringify(data));

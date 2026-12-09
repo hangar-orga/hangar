@@ -113,7 +113,7 @@ async def test(target):
     return {"ok": True, "hostname": (r.stdout or "").split()[-1] if r.stdout else None, "new_fingerprint": fp}
 
 
-async def session(ws, target, cols=80, rows=24, label="?", who="?", en=False):
+async def session(ws, target, cols=80, rows=24, label="?", who="?", en=False, alive=None):
     """Verbindet WebSocket und SSH-Shell, bis eine Seite schließt."""
     global _sessions
     if _sessions >= MAX_SESSIONS:
@@ -170,7 +170,12 @@ async def session(ws, target, cols=80, rows=24, label="?", who="?", en=False):
                     await asyncio.sleep(30)
                 await ws.send_text(json.dumps({"t": "info", "d": tr("30 Minuten ohne Eingabe: Verbindung getrennt.", en)}))
 
-            tasks = [asyncio.create_task(c()) for c in (pump_out, pump_in, idle_guard)]
+            async def auth_guard():
+                while alive is None or alive():
+                    await asyncio.sleep(10)
+                await ws.send_text(json.dumps({"t": "info", "d": tr("Abgemeldet: Terminal getrennt.", en)}))
+
+            tasks = [asyncio.create_task(c()) for c in (pump_out, pump_in, idle_guard, auth_guard)]
             await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
             for tk in tasks:
                 tk.cancel()

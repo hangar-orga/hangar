@@ -342,6 +342,11 @@ echo
 say "Fertig! Im Browser öffnen:" "Done! Open in your browser:"
 echo "   http://${IP:-<ip>}:$PORT"
 [ -n "$TS_URL" ] && echo "   $TS_URL"
+if [ -z "$DRY" ]; then
+  sleep 3
+  CODE=$($DSUDO docker logs hangar 2>&1 | sed -n 's/.*Setup-Code für das Admin-Konto: //p' | tail -n1)
+  [ -n "$CODE" ] && say "Setup-Code für das erste Konto: $CODE" "Setup code for the first account: $CODE"
+fi
 say "Beim ersten Aufruf startet der Einrichtungsassistent (Konto, Selbsttest, Geräte, Benachrichtigungen)." \
     "The setup assistant starts on the first visit (account, self-test, devices, notifications)."
 if [ -n "$DOCKER_GROUP_ADDED" ]; then

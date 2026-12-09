@@ -402,6 +402,7 @@ function step1() {
       <form id="wz-account" class="wz-form" autocomplete="on">
         <label>${t("username")}<input name="username" autocomplete="username" required autocapitalize="none" spellcheck="false" value="admin"></label>
         <label>${t("password")}<input name="password" type="password" autocomplete="new-password" required minlength="10"></label>
+        ${authState?.setup_token_required ? `<label>${t("setupCode")}<input name="setup_token" autocomplete="off" required autocapitalize="none" spellcheck="false"></label><p class="muted">${t("setupCodeHint")}</p>` : ""}
         <label>${t("passwordRepeat")}<input name="password2" type="password" autocomplete="new-password" required minlength="10"></label>
         <p class="muted">${t("pwRule")}</p>
         <p class="auth-error" id="wz-err" role="alert"></p>
@@ -558,7 +559,13 @@ function bindDevForm() {
     try {
       const body = { name: v.name, address: v.address, mac: v.mac || "", source: v.source, os: v.os || "", kind: v.kind, previous: v.previous || "",
         ssh_user: login ? v.ssh_user : "", ssh_port: Number(v.ssh_port || 22), password: login ? v.password || "" : "", agent: login ? v.agent || "" : "" };
-      const r = await elevated(() => api("/api/setup/hosts", body));
+      let r;
+      try { r = await elevated(() => api("/api/setup/hosts", body)); }
+      catch (ex) {
+        const fp = ex.status === 409 && ex.data?.detail?.confirm_cert;
+        if (!fp || !window.confirm(t("certConfirm", { fp }))) throw ex;
+        r = await elevated(() => api("/api/setup/hosts", { ...body, agent_fp: fp }));
+      }
       toast(r.key_installed ? t("keyInstalled") : t("devAdded", { name: r.name }));
       WZ.form = null; WZ.busy = false; if (WZ.src === "manual") WZ.src = "ts";
       await loadSetup(); renderWizard();
@@ -876,7 +883,7 @@ const afterRender = {
       const btn = f.querySelector("[type=submit]"); btn.disabled = true;
       try {
         if (f.elements.password.value !== f.elements.password2.value) throw new Error(t("pwMismatch"));
-        await api("/api/auth/setup", { username: f.elements.username.value, password: f.elements.password.value });
+        await api("/api/auth/setup", { username: f.elements.username.value, password: f.elements.password.value, setup_token: f.elements.setup_token?.value || "" });
         await loadAuthState(); await loadSetup(); renderWizard();
       } catch (ex) { err.textContent = ex.message; btn.disabled = false; }
     });

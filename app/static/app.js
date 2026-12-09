@@ -1218,7 +1218,7 @@ function linkIp(stats) {
   return (viaTs ? of("tailscale") || of("lan") : of("lan") || of("tailscale")) || null;
 }
 function webLink(ip, port, web) {
-  const scheme = web.find((w) => w.port === port)?.scheme || "http";
+  const scheme = web.find((w) => w.port === port)?.scheme === "https" ? "https" : "http";
   return `<a class="chip port" href="${scheme}://${esc(ip)}:${Number(port)}" target="_blank" rel="noopener">${esc(ip)}:${Number(port)}</a>`;
 }
 const pendingActions = new Map(); // "host/container" -> Aktion, damit der Knopf über Aktualisierungen hinweg "läuft"
@@ -1252,7 +1252,7 @@ function plainNetCard(m, kindLabel) {
   const web = src?.web || [];
   const up = online(m);
   const ip = ips.find((i) => /^100\.|\.ts\.net$/.test(location.hostname) ? i.kind === "tailscale" : i.kind === "lan")?.ip || ips[0]?.ip;
-  const link = (w) => `<a class="chip port" href="${esc(w.scheme)}://${esc(ip)}:${Number(w.port)}" target="_blank" rel="noopener">${esc(ip)}:${Number(w.port)}${w.title ? ` · ${esc(w.title)}` : ""}</a>`;
+  const link = (w) => `<a class="chip port" href="${w.scheme === "https" ? "https" : "http"}://${esc(ip)}:${Number(w.port)}" target="_blank" rel="noopener">${esc(ip)}:${Number(w.port)}${w.title ? ` · ${esc(w.title)}` : ""}</a>`;
   return `<section class="card net-card"><div class="card-head"><div class="card-title">${typeChip(m)}<div>
       <h3><a href="${href(m)}">${esc(m.name)} ›</a></h3>${m.parent ? `<p class="muted">${esc(t("typeOn", { type: typeLabel(m), parent: m.parent.name }))}</p>` : ""}</div></div>
       ${up ? "" : status("critical", m.kind === "guest" ? t("stateStopped") : t("unreachable"), true)}</div>
@@ -1784,6 +1784,8 @@ async function tick() {
 Object.assign(I18N.de, {
   signIn: "Anmelden", signInTitle: "Anmelden", setupTitle: "Konto anlegen",
   setupText: "Erster Start: Lege das Admin-Konto für dieses Dashboard an.", username: "Benutzername", password: "Passwort",
+  certConfirm: "Zertifikat des Agents bestätigen?\n\nSHA-256: {fp}\n\nVergleiche den Wert mit der Ausgabe auf dem Agent (docker logs hangar-agent | grep SHA-256). Erst danach sendet Hangar das Token dorthin.",
+  setupCode: "Setup-Code", setupCodeHint: "Steht im Log des Containers (docker logs hangar) und im Terminal von install.sh.",
   passwordRepeat: "Passwort wiederholen", pwMismatch: "Die Passwörter stimmen nicht überein.", pwRule: "Mindestens 10 Zeichen.",
   totpCode: "Code aus der Authenticator-App", totpPrompt: "Bitte den 6-stelligen Code aus deiner Authenticator-App eingeben.",
   withPasskey: "Mit Passkey anmelden", or: "oder", createAccount: "Konto anlegen", wait: "Bitte warten …",
@@ -1803,6 +1805,8 @@ Object.assign(I18N.de, {
 Object.assign(I18N.en, {
   signIn: "Sign in", signInTitle: "Sign in", setupTitle: "Create account",
   setupText: "First start: create the admin account for this dashboard.", username: "Username", password: "Password",
+  certConfirm: "Confirm the agent's certificate?\n\nSHA-256: {fp}\n\nCompare it with the output on the agent (docker logs hangar-agent | grep SHA-256). Only then does Hangar send the token there.",
+  setupCode: "Setup code", setupCodeHint: "Printed in the container log (docker logs hangar) and by install.sh.",
   passwordRepeat: "Repeat password", pwMismatch: "Passwords don't match.", pwRule: "At least 10 characters.",
   totpCode: "Code from your authenticator app", totpPrompt: "Enter the 6-digit code from your authenticator app.",
   withPasskey: "Sign in with passkey", or: "or", createAccount: "Create account", wait: "Please wait …",
@@ -1903,6 +1907,7 @@ function showAuth(setup) {
     ${pk ? `<button type="button" class="btn primary wide" id="pk-login">${icon("key")}${t("withPasskey")}</button><div class="or"><span>${t("or")}</span></div>` : ""}
     <label>${t("username")}<input name="username" autocomplete="username" required autocapitalize="none" spellcheck="false"></label>
     <label>${t("password")}<input name="password" type="password" autocomplete="${setup ? "new-password" : "current-password"}" required ${setup ? 'minlength="10"' : ""}></label>
+    ${setup && authState?.setup_token_required ? `<label>${t("setupCode")}<input name="setup_token" autocomplete="off" required autocapitalize="none" spellcheck="false"></label><p class="muted">${t("setupCodeHint")}</p>` : ""}
     ${setup ? `<label>${t("passwordRepeat")}<input name="password2" type="password" autocomplete="new-password" required minlength="10"></label><p class="muted">${t("pwRule")}</p>` : ""}
     ${setup ? "" : `<label><span>${t("totpCode")} <small class="muted">(${t("optional")})</small></span><input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]*" maxlength="7"></label>`}
     <p class="auth-error" id="auth-error" role="alert"></p>
@@ -1922,7 +1927,7 @@ function showAuth(setup) {
     try {
       if (setup) {
         if (f.elements.password.value !== f.elements.password2.value) throw new Error(t("pwMismatch"));
-        await api("/api/auth/setup", { username: f.elements.username.value, password: f.elements.password.value });
+        await api("/api/auth/setup", { username: f.elements.username.value, password: f.elements.password.value, setup_token: f.elements.setup_token?.value || "" });
         return afterLogin();
       }
       const res = await api("/api/auth/login", { username: f.elements.username.value, password: f.elements.password.value, code: f.elements.code.value });

@@ -261,3 +261,24 @@ def test_every_time_and_lock(tmp_path, monkeypatch):
     monkeypatch.setattr(time, "time", lambda: now + 90)
     assert not st.confirmed("terminal", elev) and st.confirmed("power", elev)
     assert st.locked(unlock)                                             # 1 Minute weg -> gesperrt
+
+
+def test_token_only_after_cert_confirmed(tmp_path, pins):
+    """Neuer Agent per https: ohne bestätigten Fingerabdruck geht kein Token raus (kein TOFU mit Token)."""
+    from app import main
+    crt, key = make_cert(tmp_path, "a")
+    srv = serve_tls(crt, key)
+    url = f"https://127.0.0.1:{srv.server_address[1]}"
+    fp = tlspin.fingerprint(open(crt).read())
+    with TestClient(main.app) as c:
+        c.post("/api/auth/setup", json={"username": "admin", "password": "a-long-password"})
+        c.post("/api/auth/login", json={"username": "admin", "password": "a-long-password"})
+        body = {"name": "pinhost", "address": "127.0.0.1", "agent": url, "kind": "watch"}
+        r = c.post("/api/setup/hosts", json=body)
+        assert r.status_code == 409 and r.json()["detail"]["confirm_cert"] == fp
+        assert _Handler.seen_tokens == [] and tlspin.load() == {}
+        r = c.post("/api/setup/hosts", json={**body, "agent_fp": fp})
+        assert r.status_code == 200 and _Handler.seen_tokens
+        c.delete("/api/setup/hosts/pinhost")
+    srv.shutdown()
+    srv.server_close()

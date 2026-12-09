@@ -33,9 +33,9 @@ Helfer hat ihn, und er versteht genau diese Anfragen:
 Alles andere gibt es im Helfer nicht: andere oder neue Container starten, exec, andere Images, Volumes, Dateien aus Containern holen,
 Container inspizieren. Siehe `app/helper.py`.
 
-Auf dem Dashboard-Host erlaubt der Helfer standardmäßig `containers,power,updates`. So funktionieren die Knöpfe, die du im
-Einrichtungsassistenten einschaltest. Die Knöpfe brauchen trotzdem `features.*` und die `actions` des Hosts in
-config.yml. Wer es enger will, setzt in der `.env` `HANGAR_HELPER_ACTIONS=` (nichts) oder `=containers`. Auf
+Auf dem Dashboard-Host erlaubt der Helfer standardmäßig nur `containers`. Neustart/Herunterfahren und Updates sind Opt-in:
+`HANGAR_HELPER_ACTIONS=containers,power,updates` in der `.env`. Die Knöpfe brauchen trotzdem `features.*` und die
+`actions` des Hosts in config.yml. `HANGAR_HELPER_ACTIONS=` (leer) schaltet alles ab. Auf
 Agent-Hosts erlaubt der Helfer genau `AGENT_ACTIONS` (standardmäßig nichts).
 
 ### Ohne root
@@ -119,6 +119,16 @@ Die Regeln setzt der Server durch. Die App-Sperre ist ein signiertes Cookie, das
 nicht offen war; ohne gibt es keine Daten. Entsperren zählt nicht als Bestätigung einer Aktion. Regeln, Zwei-Faktor
 und Passkeys zu ändern verlangt immer Passkey oder Passwort mit Code (ein Code allein reicht nicht). Bei „nur Passkey“
 bleibt für die App-Sperre Passwort mit Code als Rückweg. Das Widget-Token ist nicht betroffen (nur Lesen).
+
+## Erstes Konto und Zertifikate
+
+- Das erste Konto braucht den Setup-Code aus dem Container-Log (`docker logs hangar | grep Setup-Code`) und aus
+  `install.sh`. Wer nur zuerst den Port erreicht, wird nicht Admin.
+- Das Agent-Token geht nur an einen https-Agent, dessen Zertifikat-Fingerabdruck du bestätigt hast (oder der schon
+  gemerkt ist). Agents, SSH-Benutzer und Adressen anlegen oder ändern braucht frische Anmeldung.
+- Terminal-Sitzungen enden bei Abmelden, Passwortwechsel und „überall abmelden“.
+- Agent-Updates sind vom Dashboard mit Ed25519 signiert; der Agent merkt sich den Schlüssel beim ersten angenommenen
+  Update (oder vorab per `UPDATE_PUBKEY` in der `.env`). Das Agent-Token allein reicht nicht mehr, um Code einzuschleusen.
 
 ## Agent-Updates schicken Code
 

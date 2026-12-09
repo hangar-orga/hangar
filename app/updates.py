@@ -98,8 +98,9 @@ async def _one(host, name, check, token, demo):
         return {"update": hit, "updated": hit and not check, "to": "a1b2c3d4e5f6", "image": "demo"}
     if name == AGENT:
         data = await asyncio.to_thread(selfupdate.build_tar)
+        pub, sig = await asyncio.to_thread(selfupdate.sign, data)
         r = await tlspin.agent_request(host["agent"], "POST", "/agent/update", token, timeout=60, content=data,
-                                       headers={"Content-Type": "application/gzip"})
+                                       headers={"Content-Type": "application/gzip", "X-Update-Key": pub, "X-Update-Sig": sig})
         if r.status_code >= 400:
             raise httpx.HTTPStatusError("agent", request=r.request, response=r)
         return {"updated": True, "to": r.json().get("version")}

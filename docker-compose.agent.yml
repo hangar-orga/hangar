@@ -13,6 +13,11 @@ services:
     pid: host                      # needed to read RAM per container
     security_opt: ["no-new-privileges:true"]
     depends_on: [agent-helper]
+    # Hardening: the container starts as root only to hand /data to the "hangar" user and then drops to it for good.
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID]
     env_file: .env
     environment:
       MODE: agent

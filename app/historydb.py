@@ -67,7 +67,7 @@ class HistoryDB:
     def recent(self, since):
         """Letzte Messungen aller Keys, um nach einem Neustart die Mini-Verläufe zu füllen."""
         with self.lock:
-            cur = self.db.execute(f"SELECT key, t, {_COLS} FROM samples WHERE t >= ? ORDER BY t", (int(since),))
+            cur = self.db.execute(f"SELECT key, t, {_COLS} FROM samples WHERE t >= ? ORDER BY t", (int(since),))  # nosec B608
             return [(r[0], r[1], dict(zip(METRICS, r[2:]))) for r in cur]
 
     def query(self, key, seconds):
@@ -75,7 +75,7 @@ class HistoryDB:
         since = int(time.time() - seconds)
         with self.lock:
             if seconds <= 3600:
-                cur = self.db.execute(f"SELECT t, {_COLS} FROM samples WHERE key = ? AND t >= ? ORDER BY t",
+                cur = self.db.execute(f"SELECT t, {_COLS} FROM samples WHERE key = ? AND t >= ? ORDER BY t",  # nosec B608
                                       (key, since))
                 step = 0
             else:
@@ -83,7 +83,7 @@ class HistoryDB:
                 avg = ", ".join(f"ROUND(AVG({m}), 1)" for m in METRICS)
                 # Minutenwerte + die laufende Minute aus den Einzelmessungen
                 cur = self.db.execute(
-                    f"SELECT (t / ?) * ? AS b, {avg} FROM ("
+                    f"SELECT (t / ?) * ? AS b, {avg} FROM ("  # nosec B608
                     f"  SELECT t, {_COLS} FROM minutes WHERE key = ? AND t >= ?"
                     f"  UNION ALL SELECT t, {_COLS} FROM samples WHERE key = ? AND t >= ?"
                     f"    AND t > COALESCE((SELECT MAX(t) FROM minutes WHERE key = ?) + 59, 0)"
