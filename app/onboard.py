@@ -212,7 +212,7 @@ async def start_install(name, actions, lang, token, poke):
         "command": None if auto else setup.remote_command(target, system, script),
         "device_command": None if auto else setup.root_command(system, script),
         "user": target["user"], "docker": system["docker"],
-        "asks_root": not (system["root"] or system["sudo_nopw"] or (system["has_sudo"] and system["sudo_group"])),
+        "asks_root": not (system["root"] or system["sudo_nopw"] or system.get("doas_nopw") or (system["has_sudo"] and system["sudo_group"])),
     }
     job["_task"] = asyncio.create_task(_job(name, target, agent_url(entry["address"]), token, tls[0].decode(), command, poke))
     return public_jobs()[name]
