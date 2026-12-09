@@ -191,11 +191,134 @@ Object.assign(I18N.en, {
   cap_reach_ok: "Answers ({ms} ms).", cap_reach_off: "Does not answer.", cap_not_checked: "Not checked.",
 });
 
+// ---------------------------------------------------------------- Texte: Anmeldung, nächste Schritte, Agent, Proxmox
+Object.assign(I18N.de, {
+  wzS4Title: "Geräte fertig einrichten",
+  devKind: "Was ist das für ein Gerät?", kind_linux: "Linux", kind_proxmox: "Proxmox", kind_watch: "Nur beobachten",
+  kindHint_linux: "Raspberry Pi, VM, NAS oder Server mit Linux. Mit Anmeldung gibt es Terminal und mehr.",
+  kindHint_proxmox: "Der Proxmox-Host selbst. Danach lassen sich VMs und Container anzeigen.",
+  kindHint_watch: "Router, TV, Smart-Home-Geräte, Home Assistant OS, Windows: Hangar zeigt nur, ob es erreichbar ist. Keine Anmeldung nötig.",
+  loginTitle: "Anmeldung auf dem Gerät",
+  loginText: "Hangar meldet sich einmal damit an und hinterlegt seinen eigenen Schlüssel. Das Passwort wird nicht gespeichert.",
+  loginUser: "Benutzername auf dem Gerät", loginUserPh: "z. B. pi oder dein Name", loginPass: "Passwort dieses Benutzers",
+  loginSame: "Dieselben Daten wie bei:", loginPhUser: "benutzer", loginPhAddr: "adresse",
+  loginNoPass: "Passwort leer lassen nur, wenn du Hangars Schlüssel schon selbst eingetragen hast.",
+  loginKeep: "Passwort leer lassen, wenn die Anmeldung schon klappt.",
+  loginRootWarn: "root darf sich auf Debian und Ubuntu meist nicht mit Passwort anmelden. Nimm besser deinen normalen Benutzer.",
+  sshPortLabel: "SSH-Port", devEditTitle: "{name} bearbeiten", devSave: "Speichern und prüfen", devEdit: "Bearbeiten",
+  devAdd: "Hinzufügen und prüfen", devLogin: "Anmeldung als {user}", devNextHint: "Weiter zeigt für jedes Gerät, was schon geht und was noch fehlt.",
+  devLanFound: "Heimnetz-Adresse statt der Tailscale-Adresse {ts} eingetragen.",
+  devTsWarn: "Das ist eine Tailscale-Adresse. Wake-on-LAN geht damit nicht, und Tailscale SSH kann Hangars Schlüssel ignorieren. Trag besser die Adresse aus dem Heimnetz ein (meist 192.168.…).",
+  errNameAddr: "Bitte Name und Adresse eintragen.",
+  errUser: "Es fehlt der Benutzername. Graue Beispiele im Feld zählen nicht. Ohne Anmeldung wähle „Nur beobachten“.",
+  devRemoveAsk: "{name} entfernen? Eine Proxmox-Verbindung über dieses Gerät wird dabei getrennt.",
+  ckIntro: "Pro Gerät siehst du, was schon geht, und darunter den nächsten Schritt.",
+  ckWorks: "Geht:", ckNothingYet: "Noch keine Werte.", ckDetails: "Alle Prüfungen",
+  ckAction_status: "An/Aus-Status", ckAction_pve: "VMs und Container", ckAction_stats: "CPU/RAM/Container",
+  watchTitle: "Nur beobachten", watchText: "Hangar zeigt, ob das Gerät erreichbar ist. Mehr ist nicht eingerichtet.",
+  watchNoSsh: "Kein SSH-Dienst auf diesem Gerät (bei Home Assistant OS normal). Hangar zeigt, ob es erreichbar ist.",
+  watchAddLogin: "Doch eine Anmeldung einrichten",
+  todoLogin: "Nächster Schritt: Anmeldung einrichten", todoLoginBtn: "Anmeldung einrichten",
+  todoLoginDenied: "Trag Benutzername und Passwort ein, dann hinterlegt Hangar den Schlüssel selbst.",
+  agentTitle: "Nächster Schritt: Agent installieren", agentRepair: "Agent neu installieren",
+  agentText: "Ein kleines Programm auf dem Gerät. Damit zeigt Hangar CPU, RAM, Speicher und Container. Hangar kopiert alles selbst dorthin.",
+  agentOpt_containers: "Hangar darf Container starten und stoppen", agentOpt_power: "Hangar darf das Gerät neu starten und ausschalten",
+  agentBtn: "Agent installieren", agentCopying: "Kopiere auf das Gerät …", agentRunning: "Agent wird installiert",
+  agentRunningText: "Beim ersten Mal dauert das ein paar Minuten.",
+  agentManual: "Noch eine Zeile von dir",
+  agentStep1: "Öffne auf deinem Computer das Terminal (Mac) oder PowerShell (Windows).",
+  agentStep2: "Diese Zeile einfügen und Enter drücken:",
+  agentStep3: "Er fragt nach dem Passwort von {user}. Beim Tippen sieht man nichts, das ist normal.",
+  agentStep3Root: "Er fragt zuerst nach dem Passwort von {user}, dann nach dem root-Passwort. Beim Tippen sieht man nichts, das ist normal.",
+  agentStepDocker: "Fehlt Docker, fragt er, ob er es installieren soll: j eingeben.",
+  agentWaiting: "Hangar wartet auf den Agent und merkt selbst, wenn er läuft.",
+  agentOnDevice: "Du bist schon auf dem Gerät angemeldet?",
+  agentOk: "Agent läuft.", agentFailed: "Das hat nicht geklappt", agentRetry: "Nochmal versuchen",
+  agentErr_install: "Die Installation auf dem Gerät ist abgebrochen. Die letzten Zeilen:",
+  agentErr_timeout: "Der Agent hat sich nicht gemeldet. Lief der Befehl bis „Fertig“ durch? Eine Firewall darf Port 8765 nicht sperren.",
+  agentErr_error: "Es ist ein Fehler aufgetreten.",
+  agentNoToken: "In der .env dieses Hangar fehlt AGENT_TOKEN. Mit ./install.sh wird es angelegt.",
+  pveTitle: "Nächster Schritt: Proxmox verbinden", pveText: "Dann zeigt Hangar den Host, alle VMs und Container.",
+  pveAuto: "Automatisch verbinden", pveWorking: "Verbinde …",
+  pveAutoHint: "Hangar legt auf Proxmox den Benutzer hangar@pve an, der nur lesen darf, samt eigenem Token.",
+  pveNeedRoot: "Automatisch geht das mit der Anmeldung als root.",
+  pveManual: "Token lieber selbst anlegen", pveManualText: "In der Proxmox-Shell ausführen, dann ID und Secret (Zeile „value“) hier eintragen:",
+  pveTokenId: "Token-ID", pveSecret: "Secret", pveConnect: "Verbinden",
+  pveOk: "Proxmox ist verbunden.", pveOff: "Trennen", pveLocked: "Proxmox ist in config.yml eingerichtet.",
+  pveOffAsk: "Proxmox-Verbindung trennen? Das Token auf Proxmox bleibt bestehen, bis du es dort löschst.",
+  featOff: "Ausgeschaltet: {list}.", featOn: "Einschalten", fixHint: "So behebst du das (auf deinem Computer ausführen):",
+  virtualNote: "Das ist eine VM oder ein Container: Wake-on-LAN, SMART und Lüfter gibt es dort nicht.",
+  cap_ssh_denied: "Die Anmeldung wurde abgelehnt: Hangars Schlüssel ist dort noch nicht hinterlegt.",
+  cap_ssh_none: "Keine Anmeldung eingerichtet.", cap_ssh_refused: "Auf diesem Gerät läuft kein SSH-Dienst.",
+  cap_virtual: "Gibt es in einer VM nicht.", cap_wol_rpi: "Ein Raspberry Pi lässt sich nicht per Netzwerk aufwecken.",
+});
+Object.assign(I18N.en, {
+  wzS4Title: "Finish setting up devices",
+  devKind: "What kind of device is this?", kind_linux: "Linux", kind_proxmox: "Proxmox", kind_watch: "Watch only",
+  kindHint_linux: "Raspberry Pi, VM, NAS or server running Linux. With a sign-in you get a terminal and more.",
+  kindHint_proxmox: "The Proxmox host itself. After this, VMs and containers can be shown.",
+  kindHint_watch: "Router, TV, smart home devices, Home Assistant OS, Windows: Hangar only shows whether it is reachable. No sign-in needed.",
+  loginTitle: "Sign-in on the device",
+  loginText: "Hangar signs in once with this and adds its own key. The password is not stored.",
+  loginUser: "User name on the device", loginUserPh: "e.g. pi or your name", loginPass: "Password of this user",
+  loginSame: "The same as for:", loginPhUser: "user", loginPhAddr: "address",
+  loginNoPass: "Leave the password empty only if you already added Hangar's key yourself.",
+  loginKeep: "Leave the password empty if signing in already works.",
+  loginRootWarn: "On Debian and Ubuntu root usually cannot sign in with a password. Better use your normal user.",
+  sshPortLabel: "SSH port", devEditTitle: "Edit {name}", devSave: "Save and check", devEdit: "Edit",
+  devAdd: "Add and check", devLogin: "Signs in as {user}", devNextHint: "Next shows for every device what already works and what is missing.",
+  devLanFound: "Using the home network address instead of the Tailscale address {ts}.",
+  devTsWarn: "This is a Tailscale address. Wake-on-LAN does not work with it, and Tailscale SSH may ignore Hangar's key. Better enter the address in your home network (usually 192.168.…).",
+  errNameAddr: "Please enter name and address.",
+  errUser: "The user name is missing. Grey examples in the field do not count. Without a sign-in choose “Watch only”.",
+  devRemoveAsk: "Remove {name}? A Proxmox connection through this device is removed as well.",
+  ckIntro: "For every device you see what already works, and below it the next step.",
+  ckWorks: "Works:", ckNothingYet: "No values yet.", ckDetails: "All checks",
+  ckAction_status: "On/off status", ckAction_pve: "VMs and containers", ckAction_stats: "CPU/RAM/containers",
+  watchTitle: "Watch only", watchText: "Hangar shows whether the device is reachable. Nothing else is set up.",
+  watchNoSsh: "No SSH service on this device (normal for Home Assistant OS). Hangar shows whether it is reachable.",
+  watchAddLogin: "Set up a sign-in after all",
+  todoLogin: "Next step: set up the sign-in", todoLoginBtn: "Set up sign-in",
+  todoLoginDenied: "Enter user name and password and Hangar adds its key itself.",
+  agentTitle: "Next step: install the agent", agentRepair: "Reinstall the agent",
+  agentText: "A small program on the device. With it Hangar shows CPU, RAM, disks and containers. Hangar copies everything there itself.",
+  agentOpt_containers: "Hangar may start and stop containers", agentOpt_power: "Hangar may restart and shut down the device",
+  agentBtn: "Install agent", agentCopying: "Copying to the device …", agentRunning: "Installing the agent",
+  agentRunningText: "The first time this takes a few minutes.",
+  agentManual: "One line left for you",
+  agentStep1: "On your computer open Terminal (Mac) or PowerShell (Windows).",
+  agentStep2: "Paste this line and press Enter:",
+  agentStep3: "It asks for the password of {user}. Nothing shows while typing, that is normal.",
+  agentStep3Root: "It first asks for the password of {user}, then for the root password. Nothing shows while typing, that is normal.",
+  agentStepDocker: "If Docker is missing it asks whether to install it: type y.",
+  agentWaiting: "Hangar is waiting for the agent and notices by itself when it runs.",
+  agentOnDevice: "Already signed in on the device?",
+  agentOk: "Agent is running.", agentFailed: "That did not work", agentRetry: "Try again",
+  agentErr_install: "The installation on the device stopped. The last lines:",
+  agentErr_timeout: "The agent did not show up. Did the command run until “Done”? A firewall must not block port 8765.",
+  agentErr_error: "Something went wrong.",
+  agentNoToken: "AGENT_TOKEN is missing in this Hangar's .env. ./install.sh creates it.",
+  pveTitle: "Next step: connect Proxmox", pveText: "Then Hangar shows the host, all VMs and containers.",
+  pveAuto: "Connect automatically", pveWorking: "Connecting …",
+  pveAutoHint: "Hangar creates the read-only user hangar@pve on Proxmox, with its own token.",
+  pveNeedRoot: "This works automatically with a sign-in as root.",
+  pveManual: "Create the token yourself instead", pveManualText: "Run this in the Proxmox shell, then enter ID and secret (line “value”) here:",
+  pveTokenId: "Token ID", pveSecret: "Secret", pveConnect: "Connect",
+  pveOk: "Proxmox is connected.", pveOff: "Disconnect", pveLocked: "Proxmox is set up in config.yml.",
+  pveOffAsk: "Disconnect Proxmox? The token stays on Proxmox until you delete it there.",
+  featOff: "Switched off: {list}.", featOn: "Turn on", fixHint: "How to fix it (run on your computer):",
+  virtualNote: "This is a VM or container: there is no Wake-on-LAN, SMART or fan control.",
+  cap_ssh_denied: "Sign-in rejected: Hangar's key is not on the device yet.",
+  cap_ssh_none: "No sign-in set up.", cap_ssh_refused: "No SSH service runs on this device.",
+  cap_virtual: "Does not exist in a VM.", cap_wol_rpi: "A Raspberry Pi cannot be woken over the network.",
+});
+
 const WZ_STEPS = [["wzS1", "shield"], ["wzS2", "cpu"], ["wzS3", "plusbox"], ["wzS4", "check"], ["wzS5", "bell"], ["wzS6", "phone"]];
 const CHECK_ORDER = ["docker", "wol", "nic_wol", "power", "smart", "fans", "tailscale", "scan"];
 const CHECK_ICON = { smart: "disk", fans: "fan", wol: "power", nic_wol: "net", docker: "box", power: "restart", tailscale: "mesh", scan: "radar" };
 const WZ = { open: false, first: false, step: 0, st: null, ts: null, tsLoading: false, scan: null, scanning: false, src: "ts",
-  form: null, busy: false, msg: "", checking: new Set(), alertsDraft: null };
+  form: null, busy: false, msg: "", checking: new Set(), alertsDraft: null,
+  opened: new Set(), working: new Set(), refreshed: new Set(), jobTimer: null };
 let installPrompt = null;
 window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installPrompt = e; });
 
@@ -361,32 +484,113 @@ async function saveLocal() {
 }
 
 // ---------------------------------------------------------------- Schritt 3: Geräte (Tailscale, Scan, manuell)
-const addedAddr = () => new Set((WZ.st?.hosts || []).map((h) => h.address));
+const addedAddr = () => new Set((WZ.st?.hosts || []).flatMap((h) => [h.address, h.lan_ip]));
+const isTailscaleAddr = (a) => /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(a || "") || /^fd7a:115c:a1e0:/i.test(a || "") || /\.ts\.net$/i.test(a || "");
+const hostKind = (h) => h.kind || (WZ.st?.proxmox?.device === h.name ? "proxmox" : h.ssh ? "linux" : "watch");
+const machineOf = (h) => `${h.agent ? "host" : "dev"}:${h.name}`;
+const snippet = (cmd) => `<div class="wz-cmd"><pre class="snippet selectable">${esc(cmd)}</pre>
+  <button type="button" class="btn small" data-wz="copy" data-cmd="${esc(cmd)}">${t("termCopyCmd")}</button></div>`;
+
 function devForm() {
   const f = WZ.form || { source: "manual" };
+  const kind = f.kind || "linux", login = kind !== "watch";
   const pub = WZ.st?.pubkey || "";
   const cmd = `mkdir -p ~/.ssh && echo '${pub}' >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys`;
-  return `<form id="wz-dev" class="wz-form wz-box" autocomplete="off">
+  return `<form id="wz-dev" class="wz-form wz-box" autocomplete="off" novalidate>
     <div class="wz-box-head"><span class="wz-ic">${icon(f.source === "tailscale" ? "mesh" : f.source === "scan" ? "radar" : "pen")}</span>
-      <div><b>${t("devFormTitle")}</b>${f.source !== "manual" ? ` <small class="muted">${t(f.source === "tailscale" ? "devFromTs" : "devFromScan")}</small>` : ""}</div></div>
+      <div><b>${f.previous ? esc(t("devEditTitle", { name: f.previous })) : t("devFormTitle")}</b>${!f.previous && f.source !== "manual" ? ` <small class="muted">${t(f.source === "tailscale" ? "devFromTs" : "devFromScan")}</small>` : ""}</div></div>
     <input type="hidden" name="source" value="${esc(f.source)}"><input type="hidden" name="os" value="${esc(f.os || "")}">
+    <input type="hidden" name="previous" value="${esc(f.previous || "")}"><input type="hidden" name="kind" value="${esc(kind)}">
     <div class="wz-row2"><label>${t("devName")}<input name="name" required maxlength="40" value="${esc(f.name || "")}" placeholder="NAS"></label>
       <label>${t("devAddress")}<input name="address" required value="${esc(f.address || "")}" autocapitalize="none" spellcheck="false" placeholder="192.168.1.20"></label></div>
-    <label>${t("devMac")}<input name="mac" value="${esc(f.mac || "")}" autocapitalize="none" spellcheck="false" placeholder="a8:a1:59:12:34:56"></label>
-    <div class="wz-row2"><label>${t("sshUser")}<input name="ssh_user" value="${esc(f.ssh_user || "")}" autocapitalize="none" spellcheck="false" placeholder="root"></label>
-      <label class="port">${t("sshPort")}<input name="ssh_port" type="number" min="1" max="65535" value="${esc(f.ssh_port || 22)}"></label></div>
-    <label>${t("sshPass")}<input name="password" type="password" autocomplete="off"></label>
-    <p class="hint">${t("sshPassHint")}</p>
-    <details class="wz-more"><summary>${t("sshKeySelf")}</summary><p class="muted">${t("sshKeyCmd")}</p>
-      <pre class="snippet selectable" id="wz-keycmd">${esc(cmd)}</pre>
-      <button type="button" class="btn small" data-wz="copykey">${t("termCopyCmd")}</button></details>
-    <details class="wz-more"><summary>${t("devAdvanced")}</summary>
-      <label>${t("devAgent")}<input name="agent" value="${esc(f.agent || "")}" autocapitalize="none" spellcheck="false" placeholder="https://192.168.1.20:8765"></label>
-      <p class="hint">${t("devAgentHint")}</p></details>
-    <p class="auth-error" id="wz-err" role="alert">${esc(WZ.msg)}</p>
-    <button class="btn primary wide" type="submit" ${WZ.busy ? "disabled" : ""}>${WZ.busy ? `${icon("restart")}${t("devAdding")}` : `${icon("plusbox")}${t("devAdd")}`}</button>
+    ${f.lanFrom ? `<p class="hint">${esc(t("devLanFound", { ts: f.lanFrom }))}</p>` : ""}
+    <p class="wz-warn" id="wz-tswarn" ${isTailscaleAddr(f.address) ? "" : "hidden"}>${t("devTsWarn")}</p>
+    <div class="wz-field"><span class="wz-label">${t("devKind")}</span>
+      <div class="seg wz-kind" role="group">${["linux", "proxmox", "watch"].map((k) =>
+        `<button type="button" data-wz="kind" data-kind="${k}" aria-pressed="${k === kind}">${t("kind_" + k)}</button>`).join("")}</div>
+      <p class="hint">${t("kindHint_" + kind)}</p></div>
+    ${login ? `<div class="wz-login">
+      <b>${t("loginTitle")}</b>
+      <p class="muted">${t("loginText")}</p>
+      <label>${t("loginUser")}<input name="ssh_user" value="${esc(f.ssh_user || "")}" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="${esc(t("loginUserPh"))}"></label>
+      <label>${t("loginPass")}<input name="password" type="password" autocomplete="off"></label>
+      <p class="wz-warn" id="wz-rootwarn" ${kind === "linux" && f.ssh_user === "root" ? "" : "hidden"}>${t("loginRootWarn")}</p>
+      <p class="wz-example">${t("loginSame")} <code id="wz-sshline"></code></p>
+      <p class="hint">${t(f.previous && f.had_ssh ? "loginKeep" : "loginNoPass")}</p>
+      <details class="wz-more" data-wz-open="keyself" ${WZ.opened.has("keyself") ? "open" : ""}><summary>${t("sshKeySelf")}</summary><p class="muted">${t("sshKeyCmd")}</p>${snippet(cmd)}</details>
+    </div>` : ""}
+    <details class="wz-more" data-wz-open="adv" ${WZ.opened.has("adv") ? "open" : ""}><summary>${t("devAdvanced")}</summary>
+      ${login ? `<label>${t("sshPortLabel")}<input name="ssh_port" type="number" min="1" max="65535" value="${esc(f.ssh_port || 22)}"></label>` : ""}
+      <label>${t("devMac")}<input name="mac" value="${esc(f.mac || "")}" autocapitalize="none" spellcheck="false" placeholder="a8:a1:59:12:34:56"></label>
+      ${login ? `<label>${t("devAgent")}<input name="agent" value="${esc(f.agent || "")}" autocapitalize="none" spellcheck="false" placeholder="https://192.168.1.20:8765"></label>
+      <p class="hint">${t("devAgentHint")}</p>` : ""}</details>
+    <p class="wz-error" id="wz-err" role="alert">${esc(WZ.msg)}</p>
+    <button class="btn primary wide" type="submit" ${WZ.busy ? "disabled" : ""}>${WZ.busy ? `${icon("restart")}${t("devAdding")}` : `${icon("check")}${t(f.previous ? "devSave" : "devAdd")}`}</button>
+    ${f.previous ? `<button type="button" class="btn ghost wide" data-wz="formclose">${t("cancel")}</button>` : ""}
   </form>`;
 }
+// Was gerade im Formular steht (beim Umschalten der Geräteart darf nichts verloren gehen)
+function formValues() {
+  const f = $("wz-dev"); if (!f) return WZ.form;
+  const v = Object.fromEntries(new FormData(f).entries());
+  return { ...WZ.form, ...v };
+}
+function bindDevForm() {
+  const f = $("wz-dev"); if (!f) return;
+  if (f.elements.password && WZ.form?.password) f.elements.password.value = WZ.form.password;
+  const live = () => {
+    const user = f.elements.ssh_user?.value.trim(), addr = f.elements.address.value.trim();
+    if ($("wz-sshline")) $("wz-sshline").textContent = `ssh ${user || t("loginPhUser")}@${addr || t("loginPhAddr")}`;
+    if ($("wz-rootwarn")) $("wz-rootwarn").hidden = !(user === "root" && f.elements.kind.value === "linux");
+    $("wz-tswarn").hidden = !isTailscaleAddr(addr);
+  };
+  f.addEventListener("input", () => { WZ.form = formValues(); live(); });
+  live();
+  f.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const v = formValues();
+    WZ.form = v; WZ.msg = "";
+    const login = v.kind !== "watch";
+    if (!String(v.name || "").trim() || !String(v.address || "").trim()) WZ.msg = t("errNameAddr");
+    else if (login && !String(v.ssh_user || "").trim()) WZ.msg = t("errUser");
+    if (WZ.msg) { renderWizard(); showFormError(); return; }
+    WZ.busy = true; renderWizard();
+    try {
+      const body = { name: v.name, address: v.address, mac: v.mac || "", source: v.source, os: v.os || "", kind: v.kind, previous: v.previous || "",
+        ssh_user: login ? v.ssh_user : "", ssh_port: Number(v.ssh_port || 22), password: login ? v.password || "" : "", agent: login ? v.agent || "" : "" };
+      const r = await elevated(() => api("/api/setup/hosts", body));
+      toast(r.key_installed ? t("keyInstalled") : t("devAdded", { name: r.name }));
+      WZ.form = null; WZ.busy = false; if (WZ.src === "manual") WZ.src = "ts";
+      await loadSetup(); renderWizard();
+      setTimeout(() => $("wz-added")?.scrollIntoView({ behavior: "smooth", block: "start" }), 30);
+      return;
+    } catch (ex) { WZ.msg = ex.cancelled ? "" : ex.message; }
+    WZ.busy = false; renderWizard(); showFormError();
+  });
+}
+const showFormError = () => setTimeout(() => $("wz-err")?.scrollIntoView({ behavior: "smooth", block: "center" }), 30);
+function editDevice(name) {
+  const h = (WZ.st?.hosts || []).find((x) => x.name === name); if (!h) return;
+  WZ.step = 2; WZ.msg = ""; WZ.src = "none";
+  const kind = h.kind || (WZ.st?.proxmox?.device === h.name ? "proxmox" : "linux");
+  WZ.form = { source: h.source || "manual", os: h.os || "", previous: h.name, name: h.name, address: h.address, mac: h.mac || "",
+    kind, ssh_user: h.ssh?.user || (kind === "proxmox" ? "root" : ""), ssh_port: h.ssh?.port || 22, agent: h.agent || "", had_ssh: !!h.ssh };
+  renderWizard();
+  setTimeout(() => $("wz-dev")?.scrollIntoView({ behavior: "smooth", block: "start" }), 30);
+}
+function formFromFound(kind, i) {
+  if (kind === "ts") {
+    const p = WZ.ts.peers[+i];
+    const os = String(p.os || "").toLowerCase();
+    return { source: "tailscale", name: (p.name || "").slice(0, 40), address: p.lan || p.ip, lanFrom: p.lan ? p.ip : "", os: p.os,
+      kind: os === "linux" ? "linux" : "watch" };
+  }
+  const d = WZ.scan.devices[+i];
+  const k = d.hint === "proxmox" ? "proxmox" : d.ports.includes("ssh") ? "linux" : "watch";
+  return { source: "scan", name: ((d.name || "").split(".")[0] || (d.hint ? t("hint_" + d.hint) : d.ip)).slice(0, 40), address: d.ip,
+    mac: d.mac || "", kind: k, ssh_user: k === "proxmox" ? "root" : "" };
+}
+
 function tsPanel() {
   if (WZ.tsLoading || !WZ.ts) return `<p class="muted wz-loading">${icon("restart")}${t("tsLoading")}</p>`;
   const ts = WZ.ts;
@@ -399,9 +603,9 @@ sudo tailscale up</pre></li><li>${t("tsStep2")}</li></ol>
   const have = addedAddr();
   return `<p class="muted">${esc(t("tsDevices", { n: ts.peers.length, net: ts.tailnet || "" }))}</p>
     <div class="wz-list">${ts.peers.map((p, i) => {
-      const added = have.has(p.ip);
+      const added = have.has(p.ip) || (p.lan && have.has(p.lan));
       return `<div class="wz-item"><span class="dot ${p.online ? "s-good" : "s-idle"}"></span>
-        <div class="wz-item-main"><b>${esc(p.name)}</b><small class="muted">${esc([p.ip, osLabel(p.os), p.online ? t("online") : t("offline")].filter(Boolean).join(" · "))}</small></div>
+        <div class="wz-item-main"><b>${esc(p.name)}</b><small class="muted">${esc([p.lan || p.ip, osLabel(p.os), p.online ? t("online") : t("offline")].filter(Boolean).join(" · "))}</small></div>
         ${added ? `<span class="chip muted-chip">${t("tsAdded")}</span>` : `<button type="button" class="btn small" data-wz-take="ts:${i}">${t("take")}</button>`}</div>`;
     }).join("") || `<p class="muted">—</p>`}</div>`;
 }
@@ -424,10 +628,13 @@ function scanPanel() {
 }
 function addedList() {
   const hs = WZ.st?.hosts || [];
-  return `<h3 class="wz-h3">${t("devList")}</h3>${hs.length ? `<div class="wz-list">${hs.map((h) => `<div class="wz-item">
+  return `<h3 class="wz-h3" id="wz-added">${t("devList")}</h3>${hs.length ? `<div class="wz-list">${hs.map((h) => `<div class="wz-item">
       <span class="wz-ic sm">${icon(h.agent ? "server" : "monitor")}</span>
-      <div class="wz-item-main"><b>${esc(h.name)}</b><small class="muted">${esc([h.address, h.mac, h.ssh ? `SSH ${h.ssh.user}` : ""].filter(Boolean).join(" · "))}</small></div>
-      <button type="button" class="btn small danger" data-wz-del="${esc(h.name)}">${t("devRemove")}</button></div>`).join("")}</div>`
+      <div class="wz-item-main"><b>${esc(h.name)}</b><small class="muted">${esc(h.address)}</small>
+        <small class="muted">${esc(h.ssh ? t("devLogin", { user: h.ssh.user }) : t("kind_watch"))}</small></div>
+      <div class="wz-item-btns"><button type="button" class="btn small" data-wz="edit" data-name="${esc(h.name)}">${t("devEdit")}</button>
+        <button type="button" class="btn small danger" data-wz-del="${esc(h.name)}" aria-label="${t("devRemove")}" title="${t("devRemove")}">${icon("x")}</button></div></div>`).join("")}</div>
+      <p class="hint">${t("devNextHint")}</p>`
     : `<p class="muted">${t("devNone")}</p>`}`;
 }
 function step3() {
@@ -443,43 +650,154 @@ async function loadTs() {
   WZ.tsLoading = false; if (WZ.step === 2) renderWizard();
 }
 
-// ---------------------------------------------------------------- Schritt 4: Fähigkeiten je Gerät
+// ---------------------------------------------------------------- Schritt 4: je Gerät, was geht und was der nächste Schritt ist
+const jobOf = (name) => (WZ.st?.jobs || {})[name];
+const pveHere = (h) => WZ.st?.proxmox?.device === h.name && WZ.st?.proxmox?.connected;
+const looksLikePve = (h, c) => hostKind(h) === "proxmox" || !!c?.system?.pveum;
+
 function activeActions(h, c) {
   const F = WZ.st?.features || {}, caps = c?.caps || {}, out = [];
+  if (c?.reach?.state === "ok") out.push("status");
   if (F.wol && (h.mac || c?.mac) && caps.wol?.state !== "off") out.push("wake");
-  if (F.power_actions && c?.ssh?.state === "ok" && caps.power?.state === "ok") out.push("power");
+  if (F.power_actions && ((c?.ssh?.state === "ok" && caps.power?.state === "ok") || (c?.caps?.agent_actions || []).includes("power"))) out.push("power");
   if (F.terminal && c?.ssh?.state === "ok") out.push("terminal");
   if (h.agent && c?.agent?.state === "ok") out.push("stats");
+  if (pveHere(h)) out.push("pve");
   return out;
 }
+const todo = (ic, title, body, cls = "") => `<div class="wz-todo ${cls}"><span class="wz-ic sm">${icon(ic)}</span><div><b>${title}</b>${body}</div></div>`;
+const done = (text) => `<p class="wz-active">${icon("check")}<span>${text}</span></p>`;
+const editBtn = (h, label, primary = true) => `<button type="button" class="btn ${primary ? "primary" : ""} wide" data-wz="edit" data-name="${esc(h.name)}">${label}</button>`;
+
+function loginBlock(h, c) {
+  if (c.ssh?.state === "ok") return "";
+  if (hostKind(h) === "watch") {
+    return todo("monitor", t("watchTitle"), `<p class="muted">${t(c.ssh?.code === "ssh_refused" ? "watchNoSsh" : "watchText")}</p>
+      <button type="button" class="btn small" data-wz="edit" data-name="${esc(h.name)}">${t("watchAddLogin")}</button>`, "calm");
+  }
+  return todo("shield", t("todoLogin"), `<p class="muted">${esc(capText(c.ssh))}</p>
+    ${c.ssh?.code === "ssh_denied" ? `<p class="muted">${t("todoLoginDenied")}</p>` : ""}${editBtn(h, t("todoLoginBtn"))}`);
+}
+
+function jobBlock(h, job) {
+  if (job.state === "running") return todo("box", t("agentRunning"), `<p class="muted wz-loading">${icon("restart")}${t("agentRunningText")}</p>`);
+  if (job.state === "done") return "";
+  if (job.state === "failed") {
+    return todo("box", t("agentFailed"), `<p class="muted">${t("agentErr_" + (job.error || "error"))}</p>
+      ${job.log ? `<pre class="snippet selectable wz-log">${esc(job.log)}</pre>` : ""}
+      <button type="button" class="btn small" data-wz="agentcancel" data-name="${esc(h.name)}">${t("agentRetry")}</button>`, "bad");
+  }
+  return todo("box", t("agentManual"), `<ol class="wz-ol">
+      <li>${t("agentStep1")}</li>
+      <li>${t("agentStep2")}${snippet(job.command)}</li>
+      <li>${esc(t(job.asks_root ? "agentStep3Root" : "agentStep3", { user: job.user }))}${job.docker ? "" : ` ${t("agentStepDocker")}`}</li></ol>
+    <p class="muted wz-loading">${icon("restart")}${t("agentWaiting")}</p>
+    <details class="wz-more" data-wz-open="dev-${esc(h.name)}" ${WZ.opened.has("dev-" + h.name) ? "open" : ""}><summary>${t("agentOnDevice")}</summary>${snippet(job.device_command)}</details>
+    <button type="button" class="btn small ghost" data-wz="agentcancel" data-name="${esc(h.name)}">${t("cancel")}</button>`);
+}
+
+function agentBlock(h, c) {
+  const job = jobOf(h.name);
+  if (job && job.state !== "done") return jobBlock(h, job);
+  if (c.ssh?.state !== "ok" || looksLikePve(h, c)) return "";
+  if (h.agent && c.agent?.state === "ok") return done(t("agentOk"));
+  if (!WZ.st?.agent_possible) return todo("box", t("agentTitle"), `<p class="muted">${t("agentNoToken")}</p>`, "bad");
+  const F = WZ.st?.features || {};
+  const opt = (k, on) => `<label class="wz-opt"><input type="checkbox" data-agent-opt="${k}" ${on ? "checked" : ""}><span>${t("agentOpt_" + k)}</span></label>`;
+  return todo("box", t(h.agent ? "agentRepair" : "agentTitle"), `<p class="muted">${h.agent ? esc(capText(c.agent)) : t("agentText")}</p>
+    ${opt("containers", F.container_actions)}${opt("power", F.power_actions)}
+    <button type="button" class="btn primary wide" data-wz="agent" data-name="${esc(h.name)}" ${WZ.working.has(h.name) ? "disabled" : ""}>
+      ${WZ.working.has(h.name) ? `${icon("restart")}${t("agentCopying")}` : `${icon("download")}${t("agentBtn")}`}</button>`);
+}
+
+function proxmoxBlock(h, c) {
+  if (!looksLikePve(h, c)) return "";
+  const P = WZ.st?.proxmox || {};
+  if (P.locked) return done(t("pveLocked"));
+  if (pveHere(h)) return done(t("pveOk")) + `<button type="button" class="btn small ghost" data-wz="pveoff">${t("pveOff")}</button>`;
+  if (P.connected) return "";
+  const asRoot = c.ssh?.state === "ok" && (h.ssh?.user === "root" || c.system?.sudo_nopw);
+  const manualCmd = "pveum user add hangar@pve\npveum acl modify / --users hangar@pve --roles PVEAuditor\npveum user token add hangar@pve hangar --privsep 0";
+  return todo("server", t("pveTitle"), `<p class="muted">${t("pveText")}</p>
+    ${asRoot ? `<button type="button" class="btn primary wide" data-wz="pve" data-name="${esc(h.name)}" ${WZ.working.has(h.name) ? "disabled" : ""}>
+        ${WZ.working.has(h.name) ? `${icon("restart")}${t("pveWorking")}` : `${icon("check")}${t("pveAuto")}`}</button><p class="hint">${t("pveAutoHint")}</p>`
+      : `<p class="muted">${t("pveNeedRoot")}</p>${editBtn(h, t("todoLoginBtn"))}`}
+    <details class="wz-more" data-wz-open="pve-${esc(h.name)}" ${WZ.opened.has("pve-" + h.name) ? "open" : ""}><summary>${t("pveManual")}</summary>
+      <p class="muted">${t("pveManualText")}</p>${snippet(manualCmd)}
+      <div class="wz-form"><label>${t("pveTokenId")}<input data-pve="id" autocapitalize="none" spellcheck="false" placeholder="hangar@pve!hangar"></label>
+        <label>${t("pveSecret")}<input data-pve="secret" type="password" autocomplete="off"></label>
+        <button type="button" class="btn small" data-wz="pvemanual" data-name="${esc(h.name)}">${t("pveConnect")}</button></div></details>`);
+}
+
+function featureHints(h, c) {
+  const F = WZ.st?.features || {};
+  const off = c.ssh?.state === "ok" ? [!F.terminal && t("f_terminal"), !F.power_actions && c.caps?.power?.state === "ok" && t("f_power_actions")].filter(Boolean) : [];
+  return off.length ? `<p class="hint">${esc(t("featOff", { list: off.join(", ") }))} <button type="button" class="linkbtn" data-wz="features">${t("featOn")}</button></p>` : "";
+}
+
+function detailRows(h, c) {
+  const row = (label, v) => (v ? `<div class="cap-row"><div><b>${label}</b><p class="muted">${esc(capText(v))}</p></div>${capBadge(v)}</div>` : "");
+  const mac = h.mac || c.mac;
+  const caps = CAP_KEYS.filter((k) => c.ssh?.state === "ok" || h.agent).map((k) => {
+    const v = c.caps?.[k];
+    if (!capKnown(v) || v.code === "virtual") return "";
+    return row(capLabel(k), v) + (c.fixes?.[k] ? `<div class="wz-fix"><p class="hint">${t("fixHint")}</p>${snippet(c.fixes[k])}</div>` : "");
+  }).join("");
+  return `<div class="cap-list">${row(t("ckReach"), c.reach)}${hostKind(h) === "watch" ? "" : row(t("ckSsh"), c.ssh)}${h.agent ? row(t("ckAgent"), c.agent) : ""}
+    <div class="cap-row"><div><b>${t("ckMac")}</b><p class="muted">${esc(mac || t("ckMacMissing"))}</p></div>${status(mac ? "good" : "idle", mac ? t("capst_ok") : t("capst_unknown"), true)}</div>
+    ${caps}</div>${c.virtual ? `<p class="hint">${t("virtualNote")}</p>` : ""}`;
+}
+
 function deviceCheckCard(h, machine, fromConfig) {
   const c = h.check, busy = WZ.checking.has(machine);
   const acts = c ? activeActions(h, c) : [];
-  const rows = c ? [
-    ["ckReach", c.reach], ["ckSsh", c.ssh], h.agent ? ["ckAgent", c.agent] : null,
-  ].filter((r) => r && r[1]).map(([k, v]) => `<div class="cap-row"><div><b>${t(k)}</b><p class="muted">${esc(capText(v))}</p></div>${capBadge(v)}</div>`).join("")
-    + `<div class="cap-row"><div><b>${t("ckMac")}</b><p class="muted">${esc(h.mac || c.mac || t("ckMacMissing"))}</p></div>${status((h.mac || c.mac) ? "good" : "idle", (h.mac || c.mac) ? t("capst_ok") : t("capst_unknown"), true)}</div>`
-    + capRows(c.caps, CAP_KEYS) : "";
-  const pub = WZ.st?.pubkey || "";
-  return `<section class="wz-box wz-dev"><div class="wz-box-head"><span class="wz-ic">${icon(h.agent ? "server" : "monitor")}</span>
+  const head = `<div class="wz-box-head"><span class="wz-ic">${icon(h.agent ? "server" : "monitor")}</span>
       <div><b>${esc(h.name)}</b><p class="muted">${esc([h.address, fromConfig ? t("ckFromConfig") : ""].filter(Boolean).join(" · "))}</p></div>
-      <button type="button" class="btn small" data-wz-check="${esc(machine)}" ${busy ? "disabled" : ""}>${busy ? `${icon("restart")}${t("wzChecking")}` : `${icon("restart")}${c ? t("recheck") : t("ckDevice")}`}</button></div>
-    ${rows ? `<div class="cap-list">${rows}</div>` : ""}
-    ${c?.ssh?.code === "ssh_denied" ? `<p class="muted">${t("sshKeyCmd")}</p><pre class="snippet selectable">mkdir -p ~/.ssh && echo '${esc(pub)}' >> ~/.ssh/authorized_keys</pre>` : ""}
-    ${c ? `<p class="wz-active">${acts.length ? `${icon("check")}${esc(t("ckActive", { list: acts.map((a) => t("ckAction_" + a)).join(", ") }))}` : t("ckNothing")}</p>` : ""}
+      <button type="button" class="btn small" data-wz-check="${esc(machine)}" ${busy ? "disabled" : ""} aria-label="${t("recheck")}" title="${t("recheck")}">${icon("restart")}${c ? "" : t("ckDevice")}</button></div>`;
+  if (!c) return `<section class="wz-box wz-dev" data-device="${esc(h.name)}">${head}</section>`;
+  const works = acts.length ? `<div class="cap-chips"><span class="wz-label">${t("ckWorks")}</span>${acts.map((a) => `<span class="cap-chip ok">${icon("check")}${t("ckAction_" + a)}</span>`).join("")}</div>`
+    : `<p class="muted">${t("ckNothingYet")}</p>`;
+  const next = fromConfig ? "" : loginBlock(h, c) + proxmoxBlock(h, c) + agentBlock(h, c) + featureHints(h, c);
+  return `<section class="wz-box wz-dev" data-device="${esc(h.name)}">${head}${works}${next}
+    <details class="wz-more" data-wz-open="all-${esc(h.name)}" ${WZ.opened.has("all-" + h.name) || fromConfig ? "open" : ""}><summary>${t("ckDetails")}</summary>${detailRows(h, c)}</details>
   </section>`;
 }
 function step4() {
-  const own = (WZ.st?.hosts || []).map((h) => deviceCheckCard(h, `${h.agent ? "host" : "dev"}:${h.name}`, false));
-  const cfg = (WZ.st?.config_hosts || []).map((h) => deviceCheckCard({ name: h.name, agent: h.agent, check: h.check }, h.machine, true));
+  const own = (WZ.st?.hosts || []).map((h) => deviceCheckCard(h, machineOf(h), false));
+  const cfg = (WZ.st?.config_hosts || []).map((h) => deviceCheckCard({ name: h.name, agent: h.agent, check: h.check, ssh: h.ssh }, h.machine, true));
   const all = own.concat(cfg);
   if (!all.length) return `<p class="muted">${t("ckNone")}</p>`;
-  return `<div class="wz-actions"><button type="button" class="btn small" data-wz="checkall">${icon("restart")}${t("ckAll")}</button></div>${all.join("")}`;
+  return `<p class="muted">${t("ckIntro")}</p><div class="wz-actions"><button type="button" class="btn small" data-wz="checkall">${icon("restart")}${t("ckAll")}</button></div>${all.join("")}`;
 }
 async function runCheck(machine) {
   WZ.checking.add(machine); renderWizard();
   try { await api("/api/setup/check", { machine }); await loadSetup(); } catch (e) { toast(e.message, true); }
   WZ.checking.delete(machine); renderWizard();
+}
+// Prüfungen aus einer älteren Version kennen das System noch nicht: einmal nachholen
+function refreshOldChecks() {
+  for (const h of WZ.st?.hosts || []) {
+    if (h.check?.ssh?.state === "ok" && !h.check.system && !WZ.refreshed.has(h.name)) { WZ.refreshed.add(h.name); runCheck(machineOf(h)); }
+  }
+}
+// Solange eine Installation läuft, den Stand nachsehen; neu zeichnen nur, wenn sich etwas geändert hat
+function watchJobs() {
+  const open = () => Object.values(WZ.st?.jobs || {}).some((j) => j.state === "running" || j.state === "manual");
+  if (WZ.jobTimer || !open()) return;
+  WZ.jobTimer = setTimeout(async () => {
+    WZ.jobTimer = null;
+    if (!WZ.open) return;
+    try {
+      const { jobs } = await api("/api/setup/jobs");
+      const changed = Object.entries(jobs).filter(([n, j]) => WZ.st.jobs?.[n]?.state !== j.state);
+      if (changed.length) {
+        await loadSetup();
+        if (changed.some(([, j]) => j.state === "done")) toast(t("agentOk"));
+        if (WZ.step === 3) renderWizard();
+      }
+    } catch { /* nächste Runde */ }
+    watchJobs();
+  }, 4000);
 }
 
 // ---------------------------------------------------------------- Schritt 5: ntfy
@@ -575,20 +893,9 @@ const afterRender = {
   },
   2: () => {
     if (WZ.src === "ts" && !WZ.ts && !WZ.tsLoading) loadTs();
-    $("wz-dev")?.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const f = e.target, v = Object.fromEntries(new FormData(f).entries());
-      WZ.form = { ...v, password: "" }; WZ.busy = true; WZ.msg = ""; renderWizard();
-      try {
-        const r = await elevated(() => api("/api/setup/hosts", { ...v, ssh_port: Number(v.ssh_port || 22) }));
-        if (r.key_installed) toast(t("keyInstalled"));
-        else if (r.key_error) toast(t("keyFailed", { err: r.key_error }), true);
-        else toast(t("devAdded", { name: r.name }));
-        WZ.form = null; await loadSetup();
-      } catch (ex) { WZ.msg = ex.cancelled ? "" : ex.message; }
-      WZ.busy = false; renderWizard();
-    });
+    bindDevForm();
   },
+  3: () => { refreshOldChecks(); watchJobs(); },
   4: () => {
     $("wz-ntfy")?.addEventListener("input", () => { WZ.alertsDraft = ntfyValues(); });
   },
@@ -630,11 +937,10 @@ document.addEventListener("click", async (e) => {
   if (e.target.closest("[data-lang]") && WZ.open) { setTimeout(renderWizard, 0); return; }
   if (!b && !take && !go && !src && !del && !chk) return;
   try {
-    if (src) { WZ.src = src.dataset.wzSrc; if (WZ.src === "manual" && !WZ.form) WZ.form = { source: "manual" }; if (WZ.src !== "manual" && WZ.form?.source === "manual" && !WZ.form.name) WZ.form = null; WZ.msg = ""; renderWizard(); return; }
+    if (src) { WZ.src = src.dataset.wzSrc; if (WZ.src === "manual" && (!WZ.form || WZ.form.previous)) WZ.form = { source: "manual" }; if (WZ.src !== "manual" && (WZ.form?.previous || (WZ.form?.source === "manual" && !WZ.form.name))) WZ.form = null; WZ.msg = ""; renderWizard(); return; }
     if (take) {
       const [kind, i] = take.dataset.wzTake.split(":");
-      if (kind === "ts") { const p = WZ.ts.peers[+i]; WZ.form = { source: "tailscale", name: (p.name || "").slice(0, 40), address: p.ip, os: p.os }; }
-      else { const d = WZ.scan.devices[+i]; WZ.form = { source: "scan", name: ((d.name || "").split(".")[0] || (d.hint ? t("hint_" + d.hint) : d.ip)).slice(0, 40), address: d.ip, mac: d.mac || "" }; }
+      WZ.form = formFromFound(kind, i);
       WZ.msg = ""; renderWizard();
       setTimeout(() => { $("wz-dev")?.scrollIntoView({ behavior: "smooth", block: "start" }); }, 30);
       return;
@@ -644,6 +950,42 @@ document.addEventListener("click", async (e) => {
     if (chk) { await runCheck(chk.dataset.wzCheck); return; }
     const act = b.dataset.wz;
     if (act === "open") { openWizard({ step: 0 }); return; }
+    if (act === "device") { await openWizard({ step: 3 }); focusDevice(b.dataset.name); return; }
+    if (act === "edit") { editDevice(b.dataset.name); return; }
+    if (act === "formclose") { WZ.form = null; WZ.msg = ""; WZ.step = 3; renderWizard(); return; }
+    if (act === "kind") {
+      const v = formValues(), kind = b.dataset.kind;
+      if (kind === "proxmox" && !v.ssh_user) v.ssh_user = "root";
+      if (kind !== "proxmox" && v.kind === "proxmox" && v.ssh_user === "root") v.ssh_user = "";
+      WZ.form = { ...v, kind }; WZ.msg = ""; renderWizard(); return;
+    }
+    if (act === "features") { WZ.step = 1; renderWizard(); wzEl().scrollTo?.(0, 0); return; }
+    if (act === "agent") {
+      const name = b.dataset.name, box = b.closest(".wz-todo");
+      const opt = (k) => !!box.querySelector(`[data-agent-opt="${k}"]`)?.checked;
+      const body = { name, containers: opt("containers"), power: opt("power"), lang };
+      WZ.working.add(name); renderWizard();
+      try { await elevated(() => api("/api/setup/agent", body)); }
+      catch (ex) { if (!ex.cancelled) toast(ex.message, true); }
+      WZ.working.delete(name); await loadSetup(); renderWizard(); focusDevice(name); return;
+    }
+    if (act === "agentcancel") { await api(`/api/setup/agent/${encodeURIComponent(b.dataset.name)}`, undefined, "DELETE"); await loadSetup(); renderWizard(); return; }
+    if (act === "pve" || act === "pvemanual") {
+      const name = b.dataset.name, box = b.closest(".wz-todo");
+      const body = { name };
+      if (act === "pvemanual") {
+        body.token_id = box.querySelector('[data-pve="id"]').value; body.token_secret = box.querySelector('[data-pve="secret"]').value;
+        if (!body.token_id || !body.token_secret) { toast(t("pveManualText"), true); return; }
+      }
+      if (act === "pve") { WZ.working.add(name); renderWizard(); }
+      try { await elevated(() => api("/api/setup/proxmox", body)); toast(t("pveOk")); }
+      catch (ex) { if (!ex.cancelled) toast(ex.message, true); if (act === "pvemanual") return; }
+      WZ.working.delete(name); await loadSetup(); renderWizard(); focusDevice(name); return;
+    }
+    if (act === "pveoff") {
+      if (!confirm(t("pveOffAsk"))) return;
+      await elevated(() => api("/api/setup/proxmox", undefined, "DELETE")); await loadSetup(); renderWizard(); return;
+    }
     if (act === "pwa") { openPwaHelp(); return; }
     if (act === "close") { if (!WZ.first || WZ.st?.completed) { closeWizard(); return; } sessionStorage.setItem("wzLater", "1"); closeWizard(); return; }
     if (act === "next" || act === "skip") {
@@ -680,9 +1022,9 @@ document.addEventListener("click", async (e) => {
       try { WZ.scan = await api("/api/setup/scan", {}); } catch (ex) { toast(ex.message, true); }
       WZ.scanning = false; renderWizard(); return;
     }
-    if (act === "copykey") { const ok = await copyText($("wz-keycmd").textContent); b.textContent = ok ? t("copied") : t("copyManual"); return; }
+    if (act === "copy") { const ok = await copyText(b.dataset.cmd); b.textContent = ok ? t("copied") : t("copyManual"); return; }
     if (act === "checkall") {
-      const ms = [...(WZ.st?.hosts || []).map((h) => `${h.agent ? "host" : "dev"}:${h.name}`), ...(WZ.st?.config_hosts || []).map((h) => h.machine)];
+      const ms = [...(WZ.st?.hosts || []).map(machineOf), ...(WZ.st?.config_hosts || []).map((h) => h.machine)];
       ms.forEach((m) => WZ.checking.add(m)); renderWizard();
       await Promise.all(ms.map((m) => api("/api/setup/check", { machine: m }).catch((ex) => toast(ex.message, true))));
       ms.forEach((m) => WZ.checking.delete(m)); await loadSetup(); renderWizard(); return;
@@ -703,6 +1045,14 @@ document.addEventListener("click", async (e) => {
     if (err) err.textContent = ex.message; else toast(ex.message, true);
   }
 });
+// Aufgeklappte Bereiche bleiben beim Neuzeichnen offen
+document.addEventListener("toggle", (e) => {
+  const key = e.target.dataset?.wzOpen;
+  if (key) { if (e.target.open) WZ.opened.add(key); else WZ.opened.delete(key); }
+}, true);
+function focusDevice(name) {
+  setTimeout(() => [...document.querySelectorAll(".wz-dev")].find((el) => el.dataset.device === name)?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+}
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && WZ.open && loggedIn() && !document.querySelector("dialog[open]")) closeWizard();
 });

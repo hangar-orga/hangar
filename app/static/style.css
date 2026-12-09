@@ -1010,3 +1010,51 @@ main .seg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 .pol-row { display: flex; flex-direction: column; gap: 6px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
 .pol-row select { font: inherit; font-size: 16px; width: 100%; padding: 9px 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-primary); }
 dialog.sheet form.sheet-body.auth-card.flat { padding: 6px 18px 18px; }
+
+/* Einrichtung: Geräteart, Anmeldung, nächste Schritte */
+.wz-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.wz-field .hint { margin: 0; }
+.wz-label { font-size: 12px; color: var(--text-secondary); font-weight: 600; }
+.wz-kind { align-self: stretch; }
+.wz-kind button { flex: 1; justify-content: center; text-align: center; white-space: nowrap; }
+.wz-login { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-2); min-width: 0; }
+.wz-login b { font-size: 14px; }
+.wz-login p { margin: 0; }
+.wz-form .wz-login input:not([type=checkbox]) { background: var(--surface-1); }
+.wz-login .snippet { background: var(--surface-1); }
+.wz-example { font-size: 12.5px; color: var(--text-secondary); }
+.wz-example code { display: block; margin-top: 3px; font-size: 12px; color: var(--text-primary); overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.wz-warn { margin: 0; font-size: 12.5px; line-height: 1.45; padding: 9px 11px; border-radius: 10px; background: color-mix(in srgb, #e8a13a 16%, transparent); color: var(--text-primary); }
+.wz-warn[hidden] { display: none; }
+.wz-error { margin: 0; font-size: 13.5px; font-weight: 600; line-height: 1.45; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--critical) 14%, transparent); color: var(--critical-ink); }
+.wz-error:empty { display: none; }
+.wz-item-btns { display: flex; gap: 6px; flex: none; }
+.wz-item-btns .btn.danger { padding-inline: 9px; }
+.wz-todo { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); background: var(--accent-soft); min-width: 0; }
+.wz-todo.calm { border-color: var(--border); background: var(--surface-2); }
+.wz-todo.bad { border-color: color-mix(in srgb, var(--critical) 45%, transparent); background: color-mix(in srgb, var(--critical) 8%, transparent); }
+.wz-todo > .wz-ic { background: var(--surface-1); }
+.wz-todo > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.wz-todo b { font-size: 13.5px; line-height: 28px; }
+.wz-todo p { margin: 0; }
+.wz-todo .btn.wide, .wz-todo .wz-ol, .wz-todo .wz-cmd, .wz-todo details, .wz-todo .wz-form, .wz-todo ol li { align-self: stretch; min-width: 0; }
+.wz-todo .btn.wide { justify-content: center; }
+.wz-todo .snippet { background: var(--surface-1); }
+.wz-form .wz-todo input:not([type=checkbox]), .wz-todo input:not([type=checkbox]) { background: var(--surface-1); }
+.wz-opt { display: flex; align-items: flex-start; gap: 9px; font-size: 13px; line-height: 1.4; cursor: pointer; }
+.wz-opt input { width: 18px; height: 18px; margin: 0; flex: none; accent-color: var(--accent); }
+.wz-cmd { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; min-width: 0; align-self: stretch; }
+.wz-cmd .snippet { align-self: stretch; margin-top: 4px; }
+.wz-log { max-height: 180px; overflow: auto; align-self: stretch; }
+.wz-fix { padding: 0 0 8px; }
+.wz-fix .hint { margin: 0; }
+.wz-dev .cap-chips { margin-top: 0; align-items: center; }
+.wz-dev .wz-active { align-items: flex-start; }
+.linkbtn { background: none; border: 0; padding: 0; font: inherit; color: var(--accent-ui); font-weight: 600; cursor: pointer; text-decoration: underline; }
+/* Auf schmalen Bildschirmen steht das Symbol nicht neben dem Text: sonst wird er zu eng */
+@media (max-width: 480px) {
+  .wz-todo { flex-direction: column; gap: 6px; }
+  .wz-todo > .wz-ic { display: none; }
+  .wz-todo > div { align-self: stretch; }
+  .wz-todo .wz-ol { padding-left: 17px; }
+}

@@ -6,6 +6,7 @@ import asyncio
 import hmac
 import logging
 import os
+import re
 import socket
 import time
 from collections import deque
@@ -62,6 +63,25 @@ async def fetch_agent(client, host):
     return r.json()
 
 
+_guest_macs = {}        # (url, node, vmid) -> (Zeit, MACs)
+MAC_IN_CONFIG = re.compile(r"(?i)(?:[0-9a-f]{2}:){5}[0-9a-f]{2}")
+
+
+async def guest_macs(get, url, node, kind, vmid):
+    """Netzwerkkarten einer VM / eines Containers: damit erkennt Hangar, welcher Agent in welcher VM läuft."""
+    key = (url, node, vmid)
+    hit = _guest_macs.get(key)
+    if hit and time.time() - hit[0] < 300:
+        return hit[1]
+    try:
+        conf = await get(f"/nodes/{node}/{'qemu' if kind == 'vm' else 'lxc'}/{vmid}/config")
+        macs = [m.lower() for k, v in conf.items() if re.match(r"^net\d+$", k) for m in MAC_IN_CONFIG.findall(str(v))]
+    except Exception:  # noqa: BLE001  nur Komfort, nie ein Fehler
+        macs = []
+    _guest_macs[key] = (time.time(), macs)
+    return macs
+
+
 async def fetch_proxmox(cfg):
     pve = cfg.get("proxmox")
     if not pve:
@@ -90,6 +110,9 @@ async def fetch_proxmox(cfg):
                 "cpus": g.get("cpus"), "mem_used": g.get("mem", 0), "mem_total": g.get("maxmem", 0),
                 "uptime": g.get("uptime", 0),
             } for kind, lst in (("vm", qemu), ("lxc", lxc)) for g in lst if not g.get("template")]
+            for g, macs in zip(guests, await asyncio.gather(
+                    *(guest_macs(get, base, name, g["type"], g["vmid"]) for g in guests))):
+                g["macs"] = macs
             nodes.append({
                 "name": name, "label": label, "online": True,
                 "cpu": round(n.get("cpu", 0) * 100, 1), "cores": n.get("maxcpu"),
@@ -159,6 +182,8 @@ def device_snapshot(cfg, d, res):
     if feats.get("power_actions") and (d.get("ssh") or {}).get("user") and (caps.get("power") or {}).get("state") == "ok":
         acts.append("power")
     return {"name": d["name"], "address": d.get("address"), "online": bool(online), "ms": ms, "mac": d.get("mac"),
+            "wol_na": setup.no_wol_reason(d.get("mac"), d.get("virtual")),
+            "tailscale_only": setup.is_tailscale(d.get("address")) and not d.get("lan_ip"),
             "os": d.get("os") or "", "source": d.get("source"), "ssh": bool((d.get("ssh") or {}).get("user")),
             "caps": caps, "actions": acts, "managed": bool(d.get("managed"))}
 
@@ -308,9 +333,11 @@ class State:
         for h, res in zip(hosts_cfg, host_res):
             if isinstance(res, Exception):
                 errors.append({"source": h["name"], "code": error_code(res), "detail": repr(res)[:200]})
-                hosts.append({"name": h["name"], "online": False, "vmid": h.get("vmid"), "parent": h.get("parent")})
+                hosts.append({"name": h["name"], "online": False, "vmid": h.get("vmid"), "parent": h.get("parent"),
+                              "mac": h.get("mac")})
             else:
                 hosts.append({"name": h["name"], "online": True, "vmid": h.get("vmid"), "parent": h.get("parent"),
+                              "mac": h.get("mac"),
                               "local": bool(h.get("local")), "stats": res, "actions": host_actions(self.cfg, h, res),
                               "history": self.remember(h["name"], _point(res))})
         proxmox = pve_res[0]
@@ -504,7 +531,8 @@ def agent_stats(x_agent_token: str = Header(default="")):
         raise HTTPException(404)
     if not AGENT_TOKEN or not hmac.compare_digest(x_agent_token, AGENT_TOKEN):
         raise HTTPException(401, "falsches oder fehlendes Token")
-    return {**hoststats.collect(), "actions": AGENT_ACTIONS}
+    extra = {"install_id": os.environ["AGENT_INSTALL_ID"]} if os.environ.get("AGENT_INSTALL_ID") else {}
+    return {**hoststats.collect(), "actions": AGENT_ACTIONS, **extra}
 
 
 @app.get("/agent/capabilities")
@@ -706,6 +734,8 @@ if MODE == "dashboard":
             d = _cfg_device(rest)
             if not d:
                 raise HTTPException(404, "Gerät nicht gefunden.")
+            if d.get("lan_ip"):
+                return d["lan_ip"]
             try:
                 return await asyncio.to_thread(socket.gethostbyname, d["address"])
             except OSError:

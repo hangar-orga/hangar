@@ -120,6 +120,9 @@ def _poke(ip):
 def detect_mac(ip):
     if not ip:
         raise ValueError("Keine IP-Adresse im Heimnetz bekannt.")
+    if ipaddress.ip_address(ip) in ipaddress.ip_network("100.64.0.0/10"):
+        raise ValueError(f"{ip} ist eine Tailscale-Adresse. Wake-on-LAN braucht die Adresse aus dem Heimnetz: "
+                         "das Gerät in der Einrichtung bearbeiten und die Heimnetz-IP eintragen.")
     if not broadcast_for(ip):
         raise ValueError(f"{ip} liegt nicht in einem Netz, an dem dieser Host hängt (Wake-on-LAN geht nur im selben Netz).")
     mac = arp_lookup(ip)

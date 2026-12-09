@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.2.11-alpha – guided setup for every device
+
+- Adding a device starts with "What is this?" (Linux, Proxmox, watch only). The sign-in is explained, mistakes are
+  shown in the form, and nothing is saved when the password is rejected
+- Devices can be edited
+- Each device shows what works and one next step. Things a VM or Raspberry Pi cannot do are left out, fixable gaps
+  come with a complete command to copy
+- **Install the agent from the assistant:** Hangar copies it over SSH. Where root needs a password, you get one line
+  to paste. The dashboard creates the agent's certificate itself, so there is no trust-on-first-use step
+- **Connect Proxmox from the assistant:** one click creates a read-only user and token, or enter your own
+- Tailscale devices are added with their home network address (needed for Wake-on-LAN)
+- A VM with an agent is recognised as the same machine as in Proxmox (by MAC address)
+- `config.yml` can add `proxmox.sensors` to the Proxmox connection made in the assistant (no full `proxmox:` block needed)
+
 ## 0.2.10-alpha – "Arrange" where you can find it
 
 - The Arrange button moved from the bottom of the start page to the top, with a short hint while arranging

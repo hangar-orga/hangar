@@ -32,11 +32,12 @@ import threading
 import time
 from urllib.parse import urlparse
 
+import asyncssh
 import httpx
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
-from . import alerts, hoststats, power, terminal, tlspin
+from . import alerts, hoststats, onboard, power, terminal, tlspin
 from .auth import require_elevated
 
 log = logging.getLogger("hangar.setup")
@@ -413,12 +414,36 @@ def selftest():
 
 
 # ---------------------------------------------------------------- Tailscale
+def is_tailscale(address):
+    """Adresse aus dem Tailnet (100.64.0.0/10, fd7a:…, *.ts.net)? Dafür gibt es kein Wake-on-LAN."""
+    a = str(address or "").strip().lower()
+    if a.endswith(".ts.net"):
+        return True
+    try:
+        ip = ipaddress.ip_address(a)
+    except ValueError:
+        return False
+    return ip in ipaddress.ip_network("100.64.0.0/10") or ip in ipaddress.ip_network("fd7a:115c:a1e0::/48")
+
+
+def _lan_from_endpoint(endpoint):
+    """"192.168.1.5:41641" -> "192.168.1.5", nur bei privaten Heimnetz-Adressen (aus Tailscales direkter Verbindung)."""
+    host = str(endpoint or "").rpartition(":")[0].strip("[]")
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        return None
+    ok = ip.version == 4 and ip.is_private and not ip.is_loopback and not ip.is_link_local and not is_tailscale(host)
+    return host if ok else None
+
+
 def _ts_device(p, me=False):
     ips = p.get("TailscaleIPs") or []
     v4 = next((i for i in ips if ":" not in i), ips[0] if ips else None)
     dns = (p.get("DNSName") or "").rstrip(".")
     return {"name": p.get("HostName") or dns.split(".")[0] or v4, "dns": dns, "ip": v4, "os": p.get("OS") or "",
-            "online": bool(p.get("Online")) or me, "self": me, "last_seen": p.get("LastSeen")}
+            "online": bool(p.get("Online")) or me, "self": me, "last_seen": p.get("LastSeen"),
+            "lan": _lan_from_endpoint(p.get("CurAddr"))}
 
 
 def tailscale_status():
@@ -456,7 +481,21 @@ def tailscale_status():
 
 # ---------------------------------------------------------------- Netzwerk-Scan
 RPI_OUI = ("b8:27:eb", "dc:a6:32", "e4:5f:01", "d8:3a:dd", "2c:cf:67", "28:cd:c1")
+# Netzwerkkarten, die es nur virtuell gibt (Proxmox, QEMU, VMware, VirtualBox, Xen, Hyper-V)
+VIRTUAL_OUI = ("bc:24:11", "52:54:00", "00:50:56", "00:0c:29", "08:00:27", "00:16:3e", "00:15:5d")
+VIRT_TYPES = ("kvm", "qemu", "vmware", "oracle", "microsoft", "xen", "bochs", "parallels", "bhyve", "amazon", "google",
+              "apple", "lxc", "lxc-libvirt", "docker", "podman", "openvz", "systemd-nspawn")
 SCAN_PORTS = {22: "ssh", 80: "http", 443: "https", 8006: "proxmox", 8765: "hangar-agent"}
+
+
+def no_wol_reason(mac, virtual=False):
+    """Warum Wake-on-LAN bei diesem Gerät keinen Sinn hat (None = könnte gehen)."""
+    mac = str(mac or "").lower()
+    if virtual or mac.startswith(VIRTUAL_OUI):
+        return "virtual"
+    if mac.startswith(RPI_OUI):
+        return "rpi"
+    return None
 _scan_busy = False
 _dns_pool = concurrent.futures.ThreadPoolExecutor(max_workers=16, thread_name_prefix="rdns")
 
@@ -651,6 +690,14 @@ elif has sudo && sudo -n -l systemctl reboot >/dev/null 2>&1 && sudo -n -l syste
 kv power "$PO"
 if has docker; then if docker info >/dev/null 2>&1; then kv docker 1; elif [ -n "$S" ] && $S docker info >/dev/null 2>&1; then kv docker 2; else kv docker 3; fi; else kv docker 0; fi
 kv tailscale "$(has tailscale && echo 1 || echo 0)"
+V=""; has systemd-detect-virt && V=$(systemd-detect-virt 2>/dev/null)
+kv virt "$V"
+for p in apt-get dnf pacman zypper apk; do if has "$p"; then kv pm "$p"; break; fi; done
+kv has_sudo "$(has sudo && echo 1 || echo 0)"
+kv sudo_group "$(id -nG 2>/dev/null | tr ' ' '\n' | grep -qxE 'sudo|wheel' && echo 1 || echo 0)"
+kv home "$HOME"
+kv compose "$(has docker && docker compose version >/dev/null 2>&1 && echo 1 || echo 0)"
+kv pveum "$(has pveum && echo 1 || echo 0)"
 kv done 1
 """
 
@@ -706,6 +753,71 @@ def caps_from_ssh(kv):
     caps["docker"] = {"0": res("off", "rdocker_missing"), "1": res("ok", "rdocker_ok"),
                       "2": res("ok", "rdocker_sudo"), "3": res("off", "rdocker_perm")}.get(kv.get("docker"), res("unknown", "rdocker_missing"))
     return caps
+
+
+def system_from(kv):
+    """Eckdaten des Geräts aus dem Prüfskript (für Befehle und Agent-Installation)."""
+    return {"root": kv.get("root") == "1", "sudo_nopw": kv.get("sudo") == "1", "has_sudo": kv.get("has_sudo") == "1",
+            "sudo_group": kv.get("sudo_group") == "1", "pm": kv.get("pm") or "", "home": kv.get("home") or "",
+            "docker": kv.get("docker") in ("1", "2", "3"), "compose": kv.get("compose") == "1" or kv.get("docker") in ("2", "3"),
+            "pveum": kv.get("pveum") == "1"}
+
+
+def remote_command(target, system, script):
+    """Eine vollständige Zeile für den eigenen Rechner: per SSH anmelden und `script` als root ausführen.
+    `script` ist fest vorgegeben bzw. geprüft und enthält keine Anführungszeichen."""
+    port = "" if int(target.get("port", 22)) == 22 else f"-p {int(target['port'])} "
+    dest = f"{target['user']}@{target['host']}"
+    return f'ssh -t {port}{dest} "{root_command(system, script)}"'
+
+
+def root_command(system, script):
+    """Dasselbe für jemanden, der schon auf dem Gerät angemeldet ist."""
+    if system.get("root"):
+        return script
+    if system.get("has_sudo") and (system.get("sudo_nopw") or system.get("sudo_group")):
+        return f"sudo {script}"
+    return f"su - -c '{script}'"     # "-": mit roots Suchpfad, sonst fehlt auf Debian /usr/sbin
+
+
+INSTALL_CMD = {"apt-get": "apt-get install -y {p}", "dnf": "dnf install -y {p}", "pacman": "pacman -S --noconfirm {p}",
+               "zypper": "zypper -n install {p}", "apk": "apk add {p}"}
+
+
+def fix_commands(target, system, caps, nic):
+    """Zu behebbaren Lücken der passende Befehl."""
+    out = {}
+    pm = INSTALL_CMD.get(system.get("pm"))
+    code = lambda k: (caps.get(k) or {}).get("code")  # noqa: E731
+    if pm and code("wol") == "rwol_noethtool":
+        out["wol"] = remote_command(target, system, pm.format(p="ethtool"))
+    if code("wol") == "rwol_off" and re.match(r"^[A-Za-z0-9_.:-]{1,32}$", nic or ""):
+        out["wol"] = remote_command(target, system, f"ethtool -s {nic} wol g")
+    if pm and code("smart") == "rsmart_missing":
+        out["smart"] = remote_command(target, system, pm.format(p="smartmontools"))
+    return out
+
+
+def login_error(e, user, address, port):
+    """Warum die Anmeldung beim Hinzufügen nicht geklappt hat, in Worten, mit denen man weiterkommt."""
+    if isinstance(e, (RuntimeError, terminal.HostKeyChanged)):
+        return str(e)
+    if isinstance(e, asyncssh.PermissionDenied):
+        if user == "root":
+            return ("Anmeldung als root abgelehnt. Debian und Ubuntu erlauben root meist keine Anmeldung per Passwort. "
+                    "Nimm deinen normalen Benutzer oder trag Hangars Schlüssel selbst ein.")
+        return (f"Anmeldung als {user} abgelehnt. Bitte Benutzername und Passwort prüfen. Es sind dieselben "
+                f"wie bei: ssh {user}@{address}")
+    if _refused(e):
+        return (f"Auf {address} antwortet kein SSH-Dienst (Port {port}). Bei Home Assistant OS ist das normal: "
+                "Wähle dann „Nur beobachten“.")
+    if isinstance(e, (OSError, asyncio.TimeoutError)):
+        return f"Keine Verbindung zu {address}. Ist das Gerät an und die Adresse richtig?"
+    return f"{type(e).__name__}: {e}"[:200]
+
+
+def _refused(e):
+    return isinstance(e, ConnectionRefusedError) or getattr(e, "errno", None) == errno.ECONNREFUSED
 
 
 def ssh_target(entry):
@@ -765,7 +877,8 @@ async def ssh_power(target, action, caps):
 
 
 def ssh_error(e):
-    import asyncssh
+    if _refused(e):
+        return res("off", "ssh_refused")
     if isinstance(e, terminal.HostKeyChanged):
         return res("off", "ssh_hostkey")
     if isinstance(e, asyncssh.PermissionDenied):
@@ -790,13 +903,24 @@ async def check_remote(entry, agent_token=""):
     """Fähigkeiten eines anderen Hosts: über SSH (Prüfskript) und/oder den Agent (/agent/capabilities)."""
     out = {"checked": int(time.time()), "via": [], "ssh": None}
     target = ssh_target(entry)
-    ssh_caps, agent = {}, None
+    ssh_caps, agent, system, nic = {}, None, None, ""
     if target:
         try:
             kv, fp = await ssh_check(target)
             out["via"].append("ssh")
             out["ssh"] = res("ok", "ssh_ok", user=target["user"], host=target["host"], fp=fp or "")
             ssh_caps = caps_from_ssh(kv)
+            system = system_from(kv)
+            out["system"] = system
+            nic = kv.get("nic") or ""
+            if (kv.get("virt") or "").lower() in VIRT_TYPES:
+                out["virtual"] = True
+            lan = (kv.get("ip") or "").split("/")[0]
+            try:
+                if lan and not is_tailscale(lan) and ipaddress.ip_address(lan).is_private:
+                    out["lan_ip"] = lan
+            except ValueError:
+                pass
             out["info"] = {k: kv.get(k) for k in ("hostname", "os", "arch", "user", "iface", "nic", "ip")}
             mac = (kv.get("mac") or "").lower()
             if power.MAC_RE.match(mac) and mac != "00:00:00:00:00:00":
@@ -837,7 +961,16 @@ async def check_remote(entry, agent_token=""):
             caps[k] = s_ or a or res("unknown", "not_checked")
     if (entry.get("agent") and (agent or {}).get("actions") is not None):
         caps["agent_actions"] = agent.get("actions")
+    mac = str(out.get("mac") or entry.get("mac") or "").lower()
+    if mac.startswith(VIRTUAL_OUI):
+        out["virtual"] = True
+    if out.get("virtual"):      # VM oder Container: gibt es dort nicht, also nicht als Mangel anzeigen
+        for k in ("wol", "smart", "fans"):
+            caps[k] = res("off", "virtual")
+    elif mac.startswith(RPI_OUI):
+        caps["wol"] = res("off", "wol_rpi")
     out["caps"] = caps
+    out["fixes"] = fix_commands(target, system, caps, nic) if target and system else {}
     address = entry.get("address") or (target or {}).get("host") or (urlparse(entry["agent"]).hostname if entry.get("agent") else None)
     if address:
         on, ms = await reach(address, ((target or {}).get("port", 22), 80, 443, 8765))
@@ -854,7 +987,7 @@ def merge_config(cfg):
     cfg["_setup"] = {"completed": bool(s.get("completed")), "managed_hosts": managed,
                      "features_locked": sorted((cfg.get("features") or {}).keys()),
                      "config_features": dict(cfg.get("features") or {}),
-                     "alerts_locked": bool(cfg.get("alerts"))}
+                     "alerts_locked": bool(cfg.get("alerts")), "proxmox_locked": bool((cfg.get("proxmox") or {}).get("url"))}
     feats = {k: v for k, v in (s.get("features") or {}).items() if k in WIZARD_FEATURES}
     cfg["features"] = {**feats, **(cfg.get("features") or {})}
     mods = {k: bool(v) for k, v in (s.get("modules") or {}).items() if k in MODULES}
@@ -876,12 +1009,27 @@ def merge_config(cfg):
         hosts.insert(0, local)
     names = {str(h.get("name", "")).lower() for h in hosts}
     devices = list(cfg.get("devices") or [])
+    # Im Assistenten verbundenes Proxmox (config.yml hat Vorrang)
+    # Steht in config.yml ein proxmox-Block ohne url (z. B. nur `sensors:`), ergänzt er die Verbindung aus dem Assistenten
+    pv = s.get("proxmox") or {}
+    pve_device = None
+    if pv.get("token_secret") and not (cfg.get("proxmox") or {}).get("url"):
+        cfg["proxmox"] = {"url": pv.get("url"), "token_id": pv.get("token_id"), "token_secret": pv["token_secret"],
+                          "verify_ssl": False, "label": pv.get("device") or "Proxmox", **(cfg.get("proxmox") or {})}
+        pve_device = next((d for d in s.get("hosts") or [] if d["name"] == pv.get("device")), None)
+        if pve_device and (pve_device.get("ssh") or {}).get("user"):
+            cfg["proxmox"]["ssh"] = {"user": pve_device["ssh"]["user"], "port": pve_device["ssh"].get("port", 22),
+                                     "host": pve_device.get("address")}
     for d in s.get("hosts") or []:
         if str(d.get("name", "")).lower() in names:
             continue
+        if pve_device is d and not d.get("agent"):
+            continue        # erscheint als Proxmox-Node, nicht zusätzlich als Gerät
         names.add(d["name"].lower())
+        check = d.get("check") or {}
         item = {"name": d["name"], "address": d.get("address"), "mac": d.get("mac"), "managed": True,
-                "caps": (d.get("check") or {}).get("caps") or {}, "os": d.get("os"), "source": d.get("source")}
+                "caps": check.get("caps") or {}, "os": d.get("os"), "source": d.get("source"),
+                "virtual": bool(check.get("virtual")), "lan_ip": d.get("lan_ip")}
         if (d.get("ssh") or {}).get("user"):
             item["ssh"] = {"user": d["ssh"]["user"], "port": d["ssh"].get("port", 22), "host": d.get("address")}
         if d.get("agent"):
@@ -933,6 +1081,8 @@ class HostReq(BaseModel):
     source: str = "manual"
     os: str = ""
     password: str = ""
+    kind: str = ""       # "linux" | "proxmox" | "watch"
+    previous: str = ""   # beim Bearbeiten: bisheriger Name
 
 
 class MachineReq(BaseModel):
@@ -961,7 +1111,7 @@ def make_router(state, auth_store, auth_enabled, agent_token_fn):
             state.wake.set()
 
     def public_entry(d):
-        return {k: d.get(k) for k in ("name", "address", "mac", "agent", "source", "os", "added")} | {
+        return {k: d.get(k) for k in ("name", "address", "mac", "agent", "source", "os", "added", "kind", "lan_ip")} | {
             "ssh": {"user": (d.get("ssh") or {}).get("user"), "port": (d.get("ssh") or {}).get("port", 22)} if d.get("ssh") else None,
             "check": d.get("check")}
 
@@ -991,6 +1141,10 @@ def make_router(state, auth_store, auth_enabled, agent_token_fn):
                        "server": server or "https://ntfy.sh", "topic": topic, "lang": sa.get("lang", "de")},
             "pubkey": terminal.public_key(),
             "tls_pins": tlspin.listing(),
+            "proxmox": {"connected": bool((cfg.get("proxmox") or {}).get("url")), "locked": bool(meta.get("proxmox_locked")),
+                        "device": (s.get("proxmox") or {}).get("device")},
+            "jobs": onboard.public_jobs(),
+            "agent_possible": bool(agent_token_fn()),
         }
 
     def module_list():
@@ -1137,49 +1291,65 @@ def make_router(state, auth_store, auth_enabled, agent_token_fn):
 
     @r.post("/hosts")
     async def add_host(body: HostReq, request: Request):
+        """Gerät anlegen oder ändern. Klappt die Anmeldung mit Passwort nicht, wird nichts gespeichert."""
+        kind = body.kind if body.kind in ("linux", "proxmox", "watch") else ""
         try:
             name = check_name(body.name)
             address = check_address(body.address)
             mac = check_mac(body.mac)
-            user = check_user(body.ssh_user)
+            user = None if kind == "watch" else check_user(body.ssh_user)
             port = check_port(body.ssh_port)
             agent = check_url(body.agent, "Agent-Adresse")
         except ValueError as e:
             raise bad(e)
+        password = "" if kind == "watch" else body.password
+        if not user and (password or kind in ("linux", "proxmox")):
+            raise HTTPException(400, "Es fehlt der Benutzername, mit dem du dich auf dem Gerät anmeldest. "
+                                     "Ohne Anmeldung geht nur „Nur beobachten“.")
         source = body.source if body.source in ("manual", "tailscale", "scan") else "manual"
         os_name = re.sub(r"[^\w .()/+-]", "", body.os or "")[:40]
-        existing = next((d for d in load().get("hosts") or [] if d["name"].lower() == name.lower()), None)
-        if not existing and name.lower() in _all_names():
+        saved = load().get("hosts") or []
+        previous = body.previous.strip()
+        old = next((d for d in saved if d["name"].lower() == (previous or name).lower()), None)
+        renamed = bool(old) and old["name"].lower() != name.lower()
+        if (not old or renamed) and name.lower() in _all_names() | {d["name"].lower() for d in saved}:
             raise HTTPException(409, "Diesen Namen gibt es schon.")
-        if not existing and len(load().get("hosts") or []) >= MAX_DEVICES:
+        if not old and len(saved) >= MAX_DEVICES:
             raise HTTPException(400, "Zu viele Geräte.")
         entry = {"name": name, "address": address, "mac": mac, "agent": agent, "source": source, "os": os_name,
-                 "added": int(time.time())}
+                 "kind": kind or (old or {}).get("kind", ""), "added": (old or {}).get("added") or int(time.time())}
+        if old and old.get("address") == address:
+            entry["mac"] = mac or old.get("mac")
+            if old.get("lan_ip"):
+                entry["lan_ip"] = old["lan_ip"]
         if user:
             entry["ssh"] = {"user": user, "port": port}
         key_installed = None
-        if user and body.password:
+        if user and password:
             require_elevated(auth_store, request, auth_enabled)
             try:
-                await install_key({"host": address, "port": port, "user": user}, body.password)
-                key_installed = True
-                log.warning("Hangar-Schlüssel auf %s@%s eingetragen (von %s)", user, address,
-                            request.client.host if request.client else "?")
+                await install_key({"host": address, "port": port, "user": user}, password)
             except Exception as e:  # noqa: BLE001
-                key_installed = False
-                entry["key_error"] = (str(e) if isinstance(e, RuntimeError) else terminal.explain(e))[:200]
+                raise HTTPException(400, login_error(e, user, address, port))
+            key_installed = True
+            log.warning("Hangar-Schlüssel auf %s@%s eingetragen (von %s)", user, address,
+                        request.client.host if request.client else "?")
         entry["check"] = await check_remote(entry, agent_token_fn())
-        if not mac and entry["check"].get("mac"):
-            entry["mac"] = entry["check"]["mac"]
+        apply_check(entry, entry["check"])
+        names = {name.lower(), (previous or name).lower()}
 
         def apply(d):
-            lst = [x for x in d.get("hosts") or [] if x["name"].lower() != name.lower()]
+            lst = [x for x in d.get("hosts") or [] if x["name"].lower() not in names]
             lst.append(entry)
             d["hosts"] = lst
+            if old and (d.get("proxmox") or {}).get("device") == old["name"]:
+                d["proxmox"]["device"] = name
         update(apply)
+        if old and (renamed or old.get("address") != address):
+            forget_wol(old["name"])
         _store_wol(entry)
         poke()
-        return {**public_entry(entry), "key_installed": key_installed, "key_error": entry.pop("key_error", None)}
+        return {**public_entry(entry), "key_installed": key_installed}
 
     @r.delete("/hosts/{name}")
     def delete_host(name: str):
@@ -1189,12 +1359,13 @@ def make_router(state, auth_store, auth_enabled, agent_token_fn):
             keep = [x for x in d.get("hosts") or [] if x["name"] != name]
             found.extend(x for x in d.get("hosts") or [] if x["name"] == name)
             d["hosts"] = keep
+            if found and (d.get("proxmox") or {}).get("device") == name:
+                d.pop("proxmox", None)      # mit dem Gerät geht auch die Proxmox-Verbindung
         update(apply)
         if not found:
             raise HTTPException(404, "Gerät nicht gefunden.")
-        for mid in (f"dev:{name}", f"host:{name}"):
-            if power.wol_entry(mid):
-                power.set_wol_entry(mid, None)
+        forget_wol(name)
+        onboard.forget(name)
         poke()
         return {"ok": True}
 
@@ -1217,9 +1388,8 @@ def make_router(state, auth_store, auth_enabled, agent_token_fn):
                 for x in d.get("hosts") or []:
                     if x["name"] == name:
                         x["check"] = result
-                        if not x.get("mac") and result.get("mac"):
-                            x["mac"] = result["mac"]
-                            _store_wol(x)
+                        apply_check(x, result)
+                        _store_wol(x)
             else:
                 d.setdefault("checks", {})[body.machine] = result
         update(apply)
@@ -1264,21 +1434,42 @@ def make_router(state, auth_store, auth_enabled, agent_token_fn):
         poke()
         return {"ok": True}
 
+    onboard.register(r, state, auth_store, auth_enabled, agent_token_fn)
     return r
 
 
+def apply_check(entry, check):
+    """Was die Prüfung über das Gerät gelernt hat, am Eintrag merken."""
+    if not entry.get("mac") and check.get("mac"):
+        entry["mac"] = check["mac"]
+    if check.get("lan_ip") and is_tailscale(entry.get("address")):
+        entry["lan_ip"] = check["lan_ip"]
+
+
+def forget_wol(name):
+    for mid in (f"dev:{name}", f"host:{name}"):
+        if power.wol_entry(mid):
+            power.set_wol_entry(mid, None)
+
+
 def _store_wol(entry):
-    """MAC eines Geräts als Wake-on-LAN-Ziel merken (dev:<name> bzw. host:<name> mit Agent)."""
+    """MAC eines Geräts als Wake-on-LAN-Ziel merken (dev:<name> bzw. host:<name> mit Agent).
+    Bei VMs und Raspberry Pis gibt es das nicht: dort auch keinen Knopf anbieten."""
+    if no_wol_reason(entry.get("mac"), (entry.get("check") or {}).get("virtual")):
+        forget_wol(entry["name"])
+        return
     if not entry.get("mac"):
         return
     mid = f"{'host' if entry.get('agent') else 'dev'}:{entry['name']}"
-    ip = entry.get("address")
+    ip = entry.get("lan_ip") or entry.get("address")
+    if is_tailscale(ip):
+        ip = None
     try:
         ipaddress.ip_address(ip)
     except (TypeError, ValueError):
         ip = None
     old = power.wol_entry(mid) or {}
-    if old.get("mac") == entry["mac"]:
+    if old.get("mac") == entry["mac"] and old.get("ip") == ip:
         return
     power.set_wol_entry(mid, {"mac": entry["mac"], "ip": ip, "broadcast": power.broadcast_for(ip) if ip else None,
                               "detected": int(time.time())})

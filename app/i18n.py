@@ -124,6 +124,32 @@ _RULES += [
      "Not enabled for this device (SSH rights for restart missing)."),
     (r"config\.yml: oberste Ebene muss aus Schlüsseln bestehen \(title:, hosts: …\)",
      "config.yml: the top level must consist of keys (title:, hosts: …)"),
+    (r"Es fehlt der Benutzername, mit dem du dich auf dem Gerät anmeldest\. .*",
+     "The user name you sign in with on the device is missing. Without a sign-in only “Watch only” works."),
+    (r"Anmeldung als root abgelehnt\. .*",
+     "Sign-in as root rejected. Debian and Ubuntu usually do not allow root to sign in with a password. "
+     "Use your normal user, or add Hangar's key yourself."),
+    (r"Anmeldung als (.+) abgelehnt\. Bitte Benutzername und Passwort prüfen\. Es sind dieselben wie bei: (.+)",
+     "Sign-in as {0} rejected. Check user name and password. They are the same as for: {1}"),
+    (r"Auf (.+) antwortet kein SSH-Dienst \(Port (\d+)\)\. .*",
+     "No SSH service answers on {0} (port {1}). That is normal for Home Assistant OS: choose “Watch only” then."),
+    (r"Keine Verbindung zu (.+)\. Ist das Gerät an und die Adresse richtig\?",
+     "No connection to {0}. Is the device on and the address correct?"),
+    (r"(.+) ist eine Tailscale-Adresse\. Wake-on-LAN .*",
+     "{0} is a Tailscale address. Wake-on-LAN needs the address in your home network: edit the device in the setup "
+     "assistant and enter its LAN IP."),
+    (r"Zuerst die Anmeldung auf dem Gerät einrichten \(Gerät bearbeiten\)\.", "Set up the sign-in on the device first (edit device)."),
+    (r"In der \.env dieses Hangar fehlt AGENT_TOKEN\.", "AGENT_TOKEN is missing in this Hangar's .env."),
+    (r"(.+) fehlt in diesem Hangar-Image\. .*", "{0} is missing in this Hangar image. Rebuild Hangar (docker compose up -d --build)."),
+    (r"Kopieren auf das Gerät fehlgeschlagen\.(.*)", "Copying to the device failed.{0}"),
+    (r"Auf diesem Gerät gibt es kein pveum\. .*", "There is no pveum on this device. Is this really the Proxmox host?"),
+    (r"Proxmox hat das Anlegen abgelehnt \(root nötig\)\.(.*)", "Proxmox refused to create it (root needed).{0}"),
+    (r"Proxmox hat kein Token zurückgegeben\.", "Proxmox did not return a token."),
+    (r"Proxmox ist unter (.+?) nicht erreichbar: (.*)", "Proxmox is not reachable at {0}: {1}"),
+    (r"Proxmox lehnt das Token ab\. .*", "Proxmox rejects the token. Check token ID and secret."),
+    (r"Das Token darf nichts lesen\. .*", "The token may not read anything. It lacks the PVEAuditor role."),
+    (r"Token-ID sieht aus wie .*", "A token ID looks like user@pve!name, the secret like a long string with dashes."),
+    (r"Proxmox ist schon in config\.yml eingerichtet\.", "Proxmox is already set up in config.yml."),
 ]
 _COMPILED = [(re.compile(f"^{p}$", re.S), t) for p, t in _RULES]
 
