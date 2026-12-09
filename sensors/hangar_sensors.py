@@ -16,6 +16,8 @@ Fan control writes the curve into the chip's own automatic mode (Nuvoton "Smart 
 keeps regulating even if this program hangs or dies. The chip's last (critical) point is never touched.
 `--restore` puts the firmware curve back; systemd runs it whenever the service stops.
 """
+import ctypes
+import fcntl
 import glob
 import hmac
 import json
@@ -23,6 +25,7 @@ import os
 import re
 import signal
 import ssl
+import struct
 import subprocess
 import sys
 import threading
@@ -101,6 +104,124 @@ def cpu_temperature(temps):
     cpu = [t for t in temps if t["group"] == "CPU"]
     package = [t["c"] for t in cpu if t["label"].lower().startswith(("package", "tctl", "tdie"))]
     return max(package or [t["c"] for t in cpu] or [None], key=lambda x: x or 0)
+
+
+# ------------------------------------------------------------------ PCIe devices
+# Every non-bridge PCI device with driver and link, plus a temperature where the hardware has one: through the
+# kernel's hwmon (NVMe, GPUs, ...) or, for Broadcom/LSI SAS HBAs, from the controller itself (MPI "IO Unit Page 7").
+_pci_names = {}
+_hba_cache = {}
+
+
+def _lspci_names():
+    if _pci_names:
+        return _pci_names
+    try:
+        r = run(["lspci", "-D", "-mm"], timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        return _pci_names
+    import shlex
+    for line in r.stdout.splitlines():
+        try:
+            f = shlex.split(line)
+        except ValueError:
+            continue
+        if len(f) >= 4:
+            _pci_names[f[0]] = {"class": f[1], "vendor": f[2], "device": f[3]}
+    return _pci_names
+
+
+def _ioc_page(dev, ioc, page_type, page_number):
+    """Read one MPI2 configuration page from a mpt2sas/mpt3sas controller (needs root)."""
+    class Cmd(ctypes.Structure):
+        _fields_ = [("ioc", ctypes.c_uint32), ("port", ctypes.c_uint32), ("max_data", ctypes.c_uint32),
+                    ("timeout", ctypes.c_uint32), ("reply", ctypes.c_void_p), ("data_in", ctypes.c_void_p),
+                    ("data_out", ctypes.c_void_p), ("sense", ctypes.c_void_p), ("max_reply", ctypes.c_uint32),
+                    ("data_in_size", ctypes.c_uint32), ("data_out_size", ctypes.c_uint32),
+                    ("max_sense", ctypes.c_uint32), ("sge_offset", ctypes.c_uint32), ("mf", ctypes.c_uint8 * 1)]
+    frame = 0x1C                                   # request bytes before the scatter list, which the driver adds
+    ioctl = (3 << 30) | (ctypes.sizeof(Cmd) << 16) | (ord("L") << 8) | 20   # MPT2COMMAND / MPT3COMMAND
+
+    def call(fd, action, header, size):
+        req = bytearray(frame)
+        req[0], req[3] = action, 0x04              # MPI2_FUNCTION_CONFIG
+        req[0x14:0x18] = bytes(header)
+        reply, data = ctypes.create_string_buffer(256), ctypes.create_string_buffer(max(size, 4))
+        sense = ctypes.create_string_buffer(64)
+        buf = ctypes.create_string_buffer(Cmd.mf.offset + frame)
+        c = Cmd.from_buffer(buf)
+        c.ioc, c.timeout = ioc, 10
+        c.reply, c.data_in, c.sense = (ctypes.addressof(x) for x in (reply, data, sense))
+        if not size:
+            c.data_in = None
+        c.max_reply, c.data_in_size, c.max_sense, c.sge_offset = 256, size, 64, frame // 4
+        buf[Cmd.mf.offset:Cmd.mf.offset + frame] = bytes(req)
+        fcntl.ioctl(fd, ioctl, buf, True)
+        return bytes(reply.raw), bytes(data.raw[:size])
+
+    fd = os.open(dev, os.O_RDWR)
+    try:
+        rep, _ = call(fd, 0x00, (0, 0, page_number, page_type), 0)       # PAGE_HEADER
+        header = rep[0x14:0x18]
+        if struct.unpack_from("<H", rep, 0x0E)[0] & 0x7FFF or not header[1]:
+            return None
+        return call(fd, 0x01, header, header[1] * 4)[1]                  # PAGE_READ_CURRENT
+    finally:
+        os.close(fd)
+
+
+def hba_temperature(addr):
+    """°C of a SAS HBA's controller chip, or None."""
+    hit = _hba_cache.get(addr)
+    if hit and time.time() - hit[0] < 5:
+        return hit[1]
+    value = None
+    try:
+        driver = os.path.basename(os.path.realpath(f"{SYS}/bus/pci/devices/{addr}/driver"))
+        host = next(iter(glob.glob(f"{SYS}/bus/pci/devices/{addr}/host*/scsi_host/host*")), None)
+        if driver in ("mpt3sas", "mpt2sas") and host:
+            ioc = read_int(f"{host}/unique_id", 0)
+            dev = "/dev/mpt2ctl" if read(f"{host}/proc_name") == "mpt2sas" else "/dev/mpt3ctl"
+            page = _ioc_page(dev, ioc, 0x00, 7)                           # IO Unit Page 7
+            if page and len(page) >= 0x14:
+                raw, unit = struct.unpack_from("<HB", page, 0x10)
+                if unit in (1, 2):                                        # 0 = no sensor, 1 = °F, 2 = °C
+                    value = round((raw - 32) * 5 / 9, 1) if unit == 1 else float(raw)
+    except (OSError, ValueError, struct.error, StopIteration):
+        value = None
+    _hba_cache[addr] = (time.time(), value)
+    return value
+
+
+def pci_devices():
+    names = _lspci_names()
+    out = []
+    for d in sorted(glob.glob(f"{SYS}/bus/pci/devices/*")):
+        addr = os.path.basename(d)
+        cls = (read(f"{d}/class") or "0x000000")[2:8]
+        if cls.startswith(("0604", "0600", "0601", "0680")):             # bridges: nothing to show
+            continue
+        n = names.get(addr, {})
+        vendor, device = (read(f"{d}/vendor") or "")[2:], (read(f"{d}/device") or "")[2:]
+        driver = os.path.basename(os.path.realpath(f"{d}/driver")) if os.path.exists(f"{d}/driver") else None
+        speed, width = read(f"{d}/current_link_speed"), read_int(f"{d}/current_link_width")
+        max_speed, max_width = read(f"{d}/max_link_speed"), read_int(f"{d}/max_link_width")
+        if not speed or speed.startswith("Unknown") or not width or width > 64:     # no PCIe link (iGPU, chipset)
+            speed = width = max_speed = max_width = None
+        temp = None
+        for t in sorted(glob.glob(f"{d}/hwmon/hwmon*/temp1_input")):
+            v = read_int(t)
+            if v and 0 < v < 150000:
+                temp = round(v / 1000, 1)
+                break
+        if temp is None:
+            temp = hba_temperature(addr)
+        out.append({"id": addr, "slot": addr.split(":", 1)[-1], "class": n.get("class") or cls, "kind": cls[:4],
+                    "name": f"{n.get('vendor', vendor)} {n.get('device', device)}".strip(), "driver": driver,
+                    "speed": speed.replace(" PCIe", "") if speed else None, "width": width,
+                    "max_speed": max_speed.replace(" PCIe", "") if max_speed else None,
+                    "max_width": max_width, "temp": temp})
+    return out
 
 
 # ------------------------------------------------------------------ fans
@@ -324,8 +445,47 @@ def list_disks():
     return out
 
 
+def parse_scsi(j):
+    """SAS / SCSI disks (also SATA disks behind a SAS HBA, which answer as SCSI): there are no ATA attributes,
+    but an error counter log and a self-test log."""
+    log = j.get("scsi_error_counter_log") or {}
+    uncorrected = sum((log.get(k) or {}).get("total_uncorrected_errors") or 0 for k in ("read", "write", "verify"))
+    out = {
+        "passed": (j.get("smart_status") or {}).get("passed"),
+        "temp": (j.get("temperature") or {}).get("current"),
+        "hours": (j.get("power_on_time") or {}).get("hours"),
+        "cycles": (j.get("scsi_start_stop_cycle_counter") or {}).get("accumulated_start_stop_cycles"),
+        "reallocated": j.get("scsi_grown_defect_list"),
+        "pending": None, "uncorrectable": uncorrected if log else None, "crc": None, "life_left": None,
+        "attributes": [], "running": None, "tests": [],
+        "minutes": {"short": 2, "long": -(-(j.get("scsi_extended_self_test_seconds") or 0) // 60) or None},
+    }
+    for kind in ("read", "write", "verify"):
+        e = log.get(kind)
+        if e:
+            out["attributes"] += [
+                {"id": None, "name": f"{kind} errors corrected", "raw": str(e.get("total_errors_corrected"))},
+                {"id": None, "name": f"{kind} errors uncorrected", "raw": str(e.get("total_uncorrected_errors"))},
+                {"id": None, "name": f"{kind} data processed (GB)", "raw": str(e.get("gigabytes_processed"))}]
+    for i in range(5):
+        e = j.get(f"scsi_self_test_{i}")
+        if not e:
+            continue
+        res = e.get("result") or {}
+        code = (e.get("code") or {}).get("string") or ""
+        if res.get("value") == 15 or "progress" in (res.get("string") or "").lower():
+            out["running"] = {"percent": None}
+            continue
+        out["tests"].append({"type": code, "result": res.get("string"),
+                             "passed": True if res.get("value") == 0 else False if res.get("value") else None,
+                             "hours": (e.get("power_on_time") or {}).get("hours")})
+    return out
+
+
 def parse_smart(j):
-    """The parts of `smartctl -j -a` the dashboard shows. ATA and NVMe."""
+    """The parts of `smartctl -j -a` the dashboard shows. ATA, NVMe and SCSI/SAS."""
+    if "ata_smart_attributes" not in j and any(k.startswith("scsi_") for k in j):
+        return parse_scsi(j)
     attrs = {a["id"]: a for a in (j.get("ata_smart_attributes") or {}).get("table", [])}
     nvme = j.get("nvme_smart_health_information_log") or {}
 
@@ -422,7 +582,16 @@ def snapshot():
         print(f"disks not readable: {e}", file=sys.stderr)
     with fan_lock:
         fan_list = fans()
+    try:
+        pcie = pci_devices()
+    except (OSError, ValueError) as e:
+        print(f"PCIe not readable: {e}", file=sys.stderr)
+        pcie = []
+    # controllers with a temperature (SAS HBA, NVMe, GPU ...) also show up next to the other temperatures
+    temps += [{"id": f"pci-{p['id']}", "group": "PCIe", "label": p["name"], "c": p["temp"], "crit": None}
+              for p in pcie if p["temp"] is not None and p["kind"] != "0108"]
     return {"version": 1, "cpu_temp": cpu_temperature(temps), "temps": temps, "fans": fan_list, "disks": disks,
+            "pcie": pcie,
             "allow": {"smart_tests": ALLOW_SMART_TESTS, "fans": ALLOW_FANS},
             "limits": {"min_percent": MIN_PERCENT, "full_by": FULL_BY}}
 

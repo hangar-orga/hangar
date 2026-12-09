@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.2.15-alpha – speed tests
+
+- New: speed tests in the network tab: internet (download, upload, latency) and between Hangar and every agent host
+  (LAN or Tailscale, whichever the agent is reached by). Never continuous: a "Test now" button, plus an optional
+  schedule (off, hourly … weekly; default off). Latest values per link and a small history of the internet speed
+- Agents need this version for the device tests (older agents show "Agent is too old – please update")
+- The internet test uses the public Cloudflare speed endpoint (random bytes only, no data about you); set
+  `SPEEDTEST_URL` to use a compatible server of your own
+
+## 0.2.14-alpha – SAS disks, PCIe devices, network page, duplicates
+
+- Fixed: self-tests on SAS/SCSI disks (also SATA disks behind a SAS HBA) never showed a result, because only ATA and
+  NVMe logs were read. Hangar now reads the SCSI self-test log, error counters and grown defects, and shows "running"
+  while a test is active (these disks report no percentage)
+- New: PCIe devices in Hangar sensors and on the node page: driver, link speed/width, and a temperature where the
+  hardware has one (hwmon, or the controller chip of Broadcom/LSI SAS HBAs via `/dev/mpt2ctl`/`mpt3ctl`)
+- Fixed: the network tab now lists everything Hangar knows: Proxmox node, VMs/containers (IP from the guest agent when
+  available) and devices without agent, with the web ports that answer
+- Fixed: a Proxmox host added in the assistant and also set in config.yml appeared twice; devices whose address is
+  already a host or the Proxmox node are no longer listed again
+- New: "Remove device" on a device's page; fixed back button: a fixed "‹ parent" button, and a tap right after a
+  page change (iOS back swipe) no longer opens a card again
+
 ## 0.2.13-alpha – agent tested on many systems
 
 The agent was installed from the assistant on Debian 12 and 13, Ubuntu 22.04 and 24.04, Fedora 44, AlmaLinux 9,

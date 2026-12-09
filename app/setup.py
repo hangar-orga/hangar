@@ -11,6 +11,7 @@ Ergebnis einer Prüfung: {"state": "ok" | "partial" | "off" | "unknown", "code":
 Die Oberfläche übersetzt "code" (Deutsch/Englisch).
 """
 import asyncio
+from urllib.parse import urlsplit
 import concurrent.futures
 import ctypes
 import errno
@@ -1024,11 +1025,21 @@ def merge_config(cfg):
         if pve_device and (pve_device.get("ssh") or {}).get("user"):
             cfg["proxmox"]["ssh"] = {"user": pve_device["ssh"]["user"], "port": pve_device["ssh"].get("port", 22),
                                      "host": pve_device.get("address")}
+    # Adressen, die schon als Host oder als Proxmox-Node erscheinen: dasselbe Gerät nicht noch einmal als "Gerät"
+    def _host(v):
+        v = str(v or "")
+        return (urlsplit(v if "//" in v else f"//{v}").hostname or "").lower()
+    pve_cfg = cfg.get("proxmox") or {}
+    taken = {_host(pve_cfg.get("url")), _host((pve_cfg.get("ssh") or {}).get("host"))} if pve_cfg.get("url") else set()
+    taken |= {_host(h.get("agent")) for h in hosts} | {_host((h.get("ssh") or {}).get("host")) for h in hosts}
+    taken.discard("")
     for d in s.get("hosts") or []:
         if str(d.get("name", "")).lower() in names:
             continue
         if pve_device is d and not d.get("agent"):
             continue        # erscheint als Proxmox-Node, nicht zusätzlich als Gerät
+        if not d.get("agent") and taken & {_host(d.get("address")), _host(d.get("lan_ip"))} - {""}:
+            continue        # steht schon in config.yml (z. B. der Proxmox-Host oder ein Agent-Host)
         names.add(d["name"].lower())
         check = d.get("check") or {}
         item = {"name": d["name"], "address": d.get("address"), "mac": d.get("mac"), "managed": True,
@@ -1367,7 +1378,7 @@ def make_router(state, auth_store, auth_enabled, agent_token_fn):
                 d.pop("proxmox", None)      # mit dem Gerät geht auch die Proxmox-Verbindung
         update(apply)
         if not found:
-            raise HTTPException(404, "Gerät nicht gefunden.")
+            raise HTTPException(404, "Dieses Gerät ist nicht in der Einrichtung gespeichert. Steht es in config.yml, nur dort entfernen.")
         forget_wol(name)
         onboard.forget(name)
         poke()

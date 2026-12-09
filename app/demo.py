@@ -87,14 +87,17 @@ def snapshot():
     ]
     proxmox = [{
         "name": "pve", "online": True, "cpu": _w("pvecpu", 18, 6), "cores": 8,
+        "ips": [{"ip": "192.168.178.10", "kind": "lan"}, {"ip": "100.64.0.10", "kind": "tailscale"}],
+        "web": [{"port": 8006, "scheme": "https", "title": "Proxmox VE"}],
         "mem_used": 32 * GB * _w("pvemem", 55, 2) / 100, "mem_total": 32 * GB, "uptime": 86400 * 12,
         "guests": [
             {"vmid": 100, "name": "arr", "type": "vm", "status": "running", "cpu": _w("vm100", 20, 6), "cpus": 4,
              "mem_used": 5.1 * GB, "mem_total": 8 * GB, "uptime": 86400 * 4},
             {"vmid": 101, "name": "nas", "type": "vm", "status": "stopped", "cpu": 0, "cpus": 2,
-             "mem_used": 0, "mem_total": 4 * GB, "uptime": 0},
+             "mem_used": 0, "mem_total": 4 * GB, "uptime": 0, "ips": []},
             {"vmid": 200, "name": "tailscale-exit", "type": "lxc", "status": "running", "cpu": _w("ct200", 1, 1),
-             "cpus": 1, "mem_used": 0.2 * GB, "mem_total": 0.5 * GB, "uptime": 86400 * 12},
+             "cpus": 1, "mem_used": 0.2 * GB, "mem_total": 0.5 * GB, "uptime": 86400 * 12,
+             "ips": [{"ip": "192.168.178.50", "kind": "lan"}]},
         ],
         "storage": [
             {"name": "local-lvm", "type": "lvmthin", "used": 610 * GB, "total": 1800 * GB},

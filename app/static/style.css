@@ -1058,3 +1058,20 @@ dialog.sheet form.sheet-body.auth-card.flat { padding: 6px 18px 18px; }
   .wz-todo > div { align-self: stretch; }
   .wz-todo .wz-ol { padding-left: 17px; }
 }
+.smart-bar.indeterminate i { width: 35%; animation: smart-slide 1.4s ease-in-out infinite; }
+@keyframes smart-slide { 0% { margin-left: -35%; } 100% { margin-left: 100%; } }
+@media (prefers-reduced-motion: reduce) { .smart-bar.indeterminate i { animation: none; width: 100%; opacity: .5; } }
+.back-btn { display: inline-flex; align-items: center; gap: 4px; margin-top: 12px; padding: 7px 14px 7px 10px; min-height: 36px; border: 1px solid var(--border); border-radius: 999px;
+  background: var(--surface-1); color: var(--accent-ui); font-size: 14px; font-weight: 500; text-decoration: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.back-btn + .crumbs { margin-top: 10px; }
+
+/* Geschwindigkeitstests */
+.speed-card { margin-bottom: 14px; }
+.speed-card > p { margin: 0 0 10px; font-size: 13px; }
+.speed-table th { text-align: left; font-weight: 500; font-size: 12px; color: var(--muted, #888); }
+.speed-table .speed-sub td { padding-top: 12px; font-size: 12px; color: var(--muted, #888); }
+.speed-hist { display: flex; justify-content: flex-end; align-items: flex-end; gap: 4px; height: 44px; margin: 12px 0 4px; }
+.speed-hist i { flex: 1 1 0; max-width: 28px; background: var(--accent, #4c8dff); opacity: .55; border-radius: 3px 3px 0 0; }
+.speed-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 12px; }
+.speed-every { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.speed-every .jump { flex: 1 1 170px; max-width: 240px; }

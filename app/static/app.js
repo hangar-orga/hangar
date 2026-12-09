@@ -32,6 +32,11 @@ const I18N = {
     confirmStop: "Container „{name}“ auf {host} stoppen?", confirmRestart: "Container „{name}“ auf {host} neu starten?",
     actionDone: "{name}: {action} ausgeführt", actionFailed: "{name}: {err}", protectedCt: "Geschützt (Dashboard/Agent)",
     hostNet: "Host-Netz", noPorts: "–", ipLan: "LAN", ipTailscale: "Tailscale", ipDocker: "Docker",
+    speedTitle: "Geschwindigkeit", speedIntro: "Misst nur auf Abruf oder im gewählten Abstand – nie dauerhaft. Jeder Test überträgt kurz einige Dutzend MB.",
+    speedInternet: "Internet", speedDown: "Download", speedUp: "Upload", speedPing: "Latenz", speedNow: "Jetzt testen", speedRunning: "Test läuft …",
+    speedEvery: "Automatisch", speedOff: "Aus (nur auf Abruf)", speedHours: "alle {n} Std.", speedDay: "täglich", speedWeek: "wöchentlich",
+    speedDevices: "Zwischen den Geräten", speedFrom: "Hangar → {name}", speedNone: "Noch kein Test gelaufen.", speedAgentOld: "Agent ist zu alt – bitte aktualisieren",
+    speedFail: "Test fehlgeschlagen ({e})", speedLast: "Zuletzt {t}", speedHist: "Verlauf Internet", speedDone: "Test fertig",
     netIntro: "Adressen der Maschinen und ihrer Dienste. Antippen öffnet die Weboberfläche. Neue Dienste erscheinen von selbst.", netOther: "Weitere Weboberflächen",
     netNoData: "Keine Daten (Agent offline).", internalOnly: "nur intern", servicesConfigured: "Dienste aus config.yml", homelabAll: "Alle Maschinen", chooseMachine: "Maschine wählen",
     totals: "Gesamt", hosts: "Hosts", grouped: "Gruppiert", flat: "Alle einzeln", settings: "Einstellungen", close: "Schließen",
@@ -74,6 +79,8 @@ const I18N = {
     ps_estimated: "geschätzt", ps_rapl: "CPU-Paket (RAPL)", ps_plug: "Steckdose",
     r15m: "15 min", r1h: "1 h", r6h: "6 h", r24h: "24 h", r7d: "7 T", r30d: "30 T",
     d: "T", h: "h", min: "min",
+    back: "Zurück", netGuestNoIp: "IP unbekannt (VM ohne Gast-Agent)", netNoAddr: "Keine Adresse bekannt.", devRemove: "Gerät entfernen", devRemoved: "{name} wurde entfernt.",
+    devRemoveAsk: "{name} aus Hangar entfernen? Das Gerät selbst bleibt unverändert.",
     device: "Gerät", reachability: "Erreichbarkeit", macFor: "für Wake-on-LAN", capabilities: "Fähigkeiten", recheck: "Erneut prüfen", deviceSetup: "Mehr einrichten", wolTailscale: "Für Wake-on-LAN braucht Hangar die Adresse aus dem Heimnetz: Gerät in der Einrichtung bearbeiten.",
     capsNone: "Noch nicht geprüft.", capsWatch: "Nur An/Aus-Status, keine Anmeldung eingerichtet.", deviceHint: "Gerät ohne Agent: Hangar sieht, ob es erreichbar ist. Was sonst noch geht und der nächste Schritt stehen in der Einrichtung.",
     wolBlocked: "Von diesem Host aus nicht möglich (siehe Einrichtung → Selbsttest).",
@@ -106,6 +113,11 @@ const I18N = {
     confirmStop: "Stop container “{name}” on {host}?", confirmRestart: "Restart container “{name}” on {host}?",
     actionDone: "{name}: {action} done", actionFailed: "{name}: {err}", protectedCt: "Protected (dashboard/agent)",
     hostNet: "Host network", noPorts: "–", ipLan: "LAN", ipTailscale: "Tailscale", ipDocker: "Docker",
+    speedTitle: "Speed", speedIntro: "Measures only on demand or at the interval you choose – never continuously. Each test briefly transfers a few dozen MB.",
+    speedInternet: "Internet", speedDown: "Download", speedUp: "Upload", speedPing: "Latency", speedNow: "Test now", speedRunning: "Testing …",
+    speedEvery: "Automatic", speedOff: "Off (on demand only)", speedHours: "every {n} h", speedDay: "daily", speedWeek: "weekly",
+    speedDevices: "Between devices", speedFrom: "Hangar → {name}", speedNone: "No test has run yet.", speedAgentOld: "Agent is too old – please update",
+    speedFail: "Test failed ({e})", speedLast: "Last {t}", speedHist: "Internet history", speedDone: "Test finished",
     netIntro: "Addresses of your machines and their services. Tap to open the web interface. New services appear by themselves.", netOther: "More web interfaces",
     netNoData: "No data (agent offline).", internalOnly: "internal only", servicesConfigured: "Services from config.yml", homelabAll: "All machines", chooseMachine: "Choose machine",
     totals: "Totals", hosts: "Hosts", grouped: "Grouped", flat: "All separate", settings: "Settings", close: "Close",
@@ -148,6 +160,8 @@ const I18N = {
     ps_estimated: "estimated", ps_rapl: "CPU package (RAPL)", ps_plug: "smart plug",
     r15m: "15 min", r1h: "1 h", r6h: "6 h", r24h: "24 h", r7d: "7 d", r30d: "30 d",
     d: "d", h: "h", min: "min",
+    back: "Back", netGuestNoIp: "IP unknown (VM without guest agent)", netNoAddr: "No address known.", devRemove: "Remove device", devRemoved: "{name} was removed.",
+    devRemoveAsk: "Remove {name} from Hangar? The device itself is not changed.",
     device: "Device", reachability: "Reachability", macFor: "for Wake-on-LAN", capabilities: "Capabilities", recheck: "Check again", deviceSetup: "Set up more", wolTailscale: "Wake-on-LAN needs the home network address: edit the device in the setup.",
     capsNone: "Not checked yet.", capsWatch: "On/off status only, no sign-in set up.", deviceHint: "Device without an agent: Hangar sees whether it is reachable. What else is possible, and the next step, is in the setup.",
     wolBlocked: "Not possible from this host (see Setup → self-test).",
@@ -784,7 +798,8 @@ function deviceDetail(m) {
     ${powerSection(m)}
     ${sectionTitle("shield", t("capabilities"))}<div class="card cap-card">${capRows(dv.caps, CAP_KEYS) || capsEmpty(dv)}
       <div class="card-actions"><button type="button" class="btn small primary" data-wz="device" data-name="${esc(dv.name)}">${icon("wand")}${t("deviceSetup")}</button>
-        <button type="button" class="btn small" data-dev-check="${esc(m.id)}">${icon("restart")}${t("recheck")}</button></div>
+        <button type="button" class="btn small" data-dev-check="${esc(m.id)}">${icon("restart")}${t("recheck")}</button>
+        ${dv.managed ? `<button type="button" class="btn small danger" data-dev-del="${esc(dv.name)}">${icon("x")}${t("devRemove")}</button>` : ""}</div>
       <p class="hint">${t("deviceHint")}</p></div>
     ${servicesBlock(m)}`;
 }
@@ -1115,10 +1130,13 @@ function chartCard(id, title, metric, legend) {
 const legendHtml = (items) => `<span class="legend">${items.map(([c, n]) => `<span><i style="background:${c}"></i>${n}</span>`).join("")}</span>`;
 
 function crumbs(m) {
+  // Fester Zurück-Knopf: führt immer eine Ebene höher (VM -> Proxmox -> Übersicht), unabhängig vom Browserverlauf
+  const up = m.parent ? href(m.parent) : "#/", upName = m.parent ? m.parent.name : t("overview");
   const parts = [`<a href="#/">${t("overview")}</a>`];
   if (m.parent) parts.push(`<a href="${href(m.parent)}">${esc(m.parent.name)}</a>`);
   parts.push(`<span>${esc(m.name)}</span>`);
-  return `<nav class="crumbs" aria-label="${t("path")}">${parts.join(`<span class="sep">›</span>`)}</nav>`;
+  return `<a class="back-btn" href="${up}" aria-label="${esc(t("back"))}: ${esc(upName)}">‹ ${esc(upName)}</a>
+    <nav class="crumbs" aria-label="${t("path")}">${parts.join(`<span class="sep">›</span>`)}</nav>`;
 }
 function detailHead(m, sub, st) {
   return `${crumbs(m)}<div class="detail-head"><div class="card-title">${typeChip(m)}<div><h2>${esc(m.name)}</h2>
@@ -1185,10 +1203,81 @@ function containerTable(cts, host) {
 }
 
 // ---------------------------------------------------------------- Netzwerk: IPs + Ports
+// Maschine ohne Agent: Adressen und, was darauf als Weboberfläche antwortet
+function plainNetCard(m, kindLabel) {
+  const src = m.kind === "node" ? m.node : m.kind === "device" ? m.device : m.guest;
+  const ips = (src?.ips || []).filter((i) => i.kind !== "docker");
+  const web = src?.web || [];
+  const up = online(m);
+  const ip = ips.find((i) => /^100\.|\.ts\.net$/.test(location.hostname) ? i.kind === "tailscale" : i.kind === "lan")?.ip || ips[0]?.ip;
+  const link = (w) => `<a class="chip port" href="${esc(w.scheme)}://${esc(ip)}:${Number(w.port)}" target="_blank" rel="noopener">${esc(ip)}:${Number(w.port)}${w.title ? ` · ${esc(w.title)}` : ""}</a>`;
+  return `<section class="card net-card"><div class="card-head"><div class="card-title">${typeChip(m)}<div>
+      <h3><a href="${href(m)}">${esc(m.name)} ›</a></h3>${m.parent ? `<p class="muted">${esc(t("typeOn", { type: typeLabel(m), parent: m.parent.name }))}</p>` : ""}</div></div>
+      ${up ? "" : status("critical", m.kind === "guest" ? t("stateStopped") : t("unreachable"), true)}</div>
+    <div class="ip-list">${ips.map((i) => `<span class="ip ip-${i.kind}"><b>${kindLabel[i.kind]}</b><span class="selectable">${esc(i.ip)}</span></span>`).join("")
+      || `<span class="muted">${t(m.kind === "guest" ? "netGuestNoIp" : "netNoAddr")}</span>`}</div>
+    ${ip && web.length ? `<div class="ports net-web">${web.map(link).join("")}</div>` : ""}</section>`;
+}
+
+// ---- Geschwindigkeitstests (Netzwerk-Tab)
+let speedData = null, speedAt = 0;
+const mbps = (v) => v == null ? "–" : v >= 1000 ? `${num(v / 1000, 2)} Gbit/s` : `${num(v, v < 10 ? 1 : 0)} Mbit/s`;
+function speedLabel(h) { return h === 0 ? t("speedOff") : h === 24 ? t("speedDay") : h === 168 ? t("speedWeek") : t("speedHours", { n: h }); }
+function speedRow(r, name) {
+  if (!r) return `<tr><td>${esc(name)}</td><td colspan="3" class="muted">${t("speedNone")}</td></tr>`;
+  if (r.error) return `<tr><td>${esc(name)}</td><td colspan="3" class="muted">${esc(r.error === "agent_old" ? t("speedAgentOld") : t("speedFail", { e: r.error }))}</td></tr>`;
+  return `<tr><td>${esc(name)}</td><td>${mbps(r.down)}</td><td>${mbps(r.up)}</td><td class="muted">${r.ping != null ? `${num(r.ping, 1)} ms` : "–"}</td></tr>`;
+}
+function speedHtml() {
+  const d = speedData;
+  if (!d) return "";
+  const last = (f) => [...d.results].reverse().find(f);
+  const net = last((r) => r.kind === "internet");
+  const run = !!d.running;
+  const stamp = d.results.length ? new Date(Math.max(...d.results.map((r) => r.t)) * 1000).toLocaleString(lang) : null;
+  const hist = d.results.filter((r) => r.kind === "internet" && !r.error).slice(-8);
+  const mx = Math.max(1, ...hist.map((r) => r.down || 0));
+  return `${sectionTitle("net", t("speedTitle"))}<section class="card speed-card">
+    <p class="muted">${t("speedIntro")}</p>
+    <table class="net-table speed-table"><thead><tr><th></th><th>${t("speedDown")}</th><th>${t("speedUp")}</th><th>${t("speedPing")}</th></tr></thead><tbody>
+      ${speedRow(net, t("speedInternet"))}
+      ${d.hosts.length ? `<tr class="speed-sub"><td colspan="4">${t("speedDevices")}</td></tr>` : ""}
+      ${d.hosts.map((h) => speedRow(last((r) => r.kind === "device" && r.host === h), t("speedFrom", { name: h }))).join("")}
+    </tbody></table>
+    ${hist.length > 2 ? `<div class="speed-hist" title="${t("speedHist")}">${hist.map((r) => `<i style="height:${Math.max(6, Math.round(r.down / mx * 100))}%" title="${esc(new Date(r.t * 1000).toLocaleString(lang))}: ${esc(mbps(r.down))}"></i>`).join("")}</div>` : ""}
+    <div class="speed-actions">
+      <button type="button" class="btn small" id="speed-run" ${run ? "disabled" : ""}>${run ? t("speedRunning") : t("speedNow")}</button>
+      <label class="speed-every">${t("speedEvery")}
+        <span class="jump"><select id="speed-interval">${d.intervals.map((h) => `<option value="${h}" ${h === d.settings.interval_h ? "selected" : ""}>${esc(speedLabel(h))}</option>`).join("")}</select></span></label>
+      ${stamp ? `<span class="muted">${t("speedLast", { t: stamp })}</span>` : ""}</div></section>`;
+}
+async function loadSpeed(force) {
+  if (!force && speedData && Date.now() - speedAt < 20000) return;
+  try { speedData = await api("/api/speedtest"); speedAt = Date.now(); } catch { return; }
+  const box = $("speed-box"); if (box) box.innerHTML = speedHtml();
+  if (speedData.running) setTimeout(() => loadSpeed(true), 3000);
+}
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("#speed-run"); if (!b) return;
+  b.disabled = true; b.textContent = t("speedRunning");
+  try {
+    const p = api("/api/speedtest/run", { scope: "all" });
+    setTimeout(() => loadSpeed(true), 800);
+    await p; toast(t("speedDone"));
+  } catch (ex) { toast(ex.message, true); }
+  loadSpeed(true);
+});
+document.addEventListener("change", async (e) => {
+  if (e.target.id !== "speed-interval") return;
+  try { speedData = await api("/api/speedtest/settings", { interval_h: +e.target.value, internet: true, devices: true }); speedAt = Date.now(); }
+  catch (ex) { toast(ex.message, true); }
+});
+
 function renderNetworkPage(d) {
   const kindLabel = { lan: t("ipLan"), tailscale: t("ipTailscale"), docker: t("ipDocker") };
-  const hosts = M.list.filter((m) => m.host);
-  const cards = hosts.map((m) => {
+  // Alles, was Hangar kennt: Hosts mit Agent (mit Containern und Ports) und dazu Proxmox, VMs und Geräte ohne Agent
+  const cards = M.list.filter((m) => m.kind !== "group").map((m) => {
+    if (!m.host) return plainNetCard(m, kindLabel);
     const s = m.host.stats, ip = linkIp(s), web = s?.web || [];
     const ips = (s?.ips || []).filter((i) => i.kind !== "docker");
     const cts = (s?.containers || []).filter((c) => c.state === "running").sort((a, b) => a.name.localeCompare(b.name));
@@ -1210,7 +1299,8 @@ function renderNetworkPage(d) {
     ${d.services.map((sv) => { let u; try { u = new URL(sv.url); } catch { u = null; }
       return `<tr><td>${esc(sv.name)}</td><td><a class="chip port" href="${esc(sv.url)}" target="_blank" rel="noopener">${esc(u ? `${u.hostname}:${u.port || (u.protocol === "https:" ? 443 : 80)}` : sv.url)}</a></td>
         <td class="muted">${esc(sv.host || "")}</td></tr>`; }).join("")}</tbody></table></div>` : "";
-  return `<p class="muted net-intro">${t("netIntro")}</p><div class="net-grid">${cards}</div>${svc}`;
+  loadSpeed();
+  return `<p class="muted net-intro">${t("netIntro")}</p><div class="net-grid">${cards}</div><div id="speed-box">${speedHtml()}</div>${svc}`;
 }
 
 function hostDetail(m) {
@@ -1340,7 +1430,7 @@ function applyModules(d) {
   if (off("energy")) (d.hosts || []).forEach((h) => { if (h.stats) h.stats.power = null; });
   (d.proxmox || []).forEach((n) => {
     if (!n.sensors) return;
-    if (off("sensors")) { n.sensors = { ...n.sensors, temps: [], fans: [] }; delete n.temp; }
+    if (off("sensors")) { n.sensors = { ...n.sensors, temps: [], fans: [], pcie: [] }; delete n.temp; }
     if (off("smart")) n.sensors = { ...n.sensors, disks: [] };
   });
   document.querySelectorAll("[data-tab]").forEach((a) => { a.hidden = off(a.dataset.tab); });
@@ -1441,8 +1531,11 @@ document.addEventListener("click", (e) => {
   }
   if (e.target.closest("details, a, button, select, dialog")) return;
   const card = e.target.closest("[data-href]");
-  if (card) location.hash = card.dataset.href;
+  // Nach dem Zurück-Wischen (iOS) kommt ein Fingertipp an der Stelle nach, wo gerade die neue Seite eine Karte zeichnet:
+  // direkt nach einem Seitenwechsel zählt eine Karte nicht, sonst springt man sofort wieder hinein
+  if (card && Date.now() - navAt > 600) location.hash = card.dataset.href;
 });
+let navAt = 0;
 document.addEventListener("keydown", (e) => {
   const card = e.target.closest?.("[data-href]");
   if (card && e.target === card && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); location.hash = card.dataset.href; }
@@ -1450,6 +1543,19 @@ document.addEventListener("keydown", (e) => {
 $("jump").addEventListener("change", (e) => {
   const v = e.target.value;
   location.hash = v === "" ? "#/" : href({ id: v });
+});
+// Gerät (aus dem Einrichtungsassistenten) direkt auf seiner Seite entfernen
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-dev-del]"); if (!b) return;
+  const name = b.dataset.devDel;
+  if (!confirm(t("devRemoveAsk", { name }))) return;
+  b.disabled = true;
+  try {
+    await api(`/api/setup/hosts/${encodeURIComponent(name)}`, undefined, "DELETE");
+    toast(t("devRemoved", { name }));
+    location.hash = "#/";
+    setTimeout(tick, 300);
+  } catch (ex) { toast(ex.message, true); b.disabled = false; }
 });
 $("open-settings").addEventListener("click", () => { renderSettings(); $("settings").showModal(); });
 
@@ -1500,6 +1606,7 @@ $("refresh-btn").addEventListener("click", refreshNow);
 $("close-settings").addEventListener("click", () => $("settings").close());
 $("settings").addEventListener("click", (e) => { if (e.target === $("settings")) $("settings").close(); }); // Klick auf Hintergrund
 window.addEventListener("hashchange", () => {
+  navAt = Date.now();
   histData = null; tip.hidden = true; window.scrollTo?.(0, 0);
   if (last) render(last);
   tick();

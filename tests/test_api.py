@@ -90,3 +90,31 @@ def test_app_lock_and_confirm(c):
     finally:
         c.post("/api/auth/login", json=login)
         assert c.post("/api/auth/policy", json={**policy, "app": "auto", "containers": "off"}).status_code == 200
+
+
+def test_speedtest_on_demand_and_settings(c):
+    c.post("/api/auth/login", json={"username": "admin", "password": "a-long-password"})
+    info = c.get("/api/speedtest").json()
+    assert info["settings"]["interval_h"] == 0 and not info["running"]
+    r = c.post("/api/speedtest/run", json={"scope": "all"})
+    assert r.status_code == 200 and r.json()["new"][0]["kind"] == "internet"
+    assert c.get("/api/speedtest").json()["results"]
+    assert c.post("/api/speedtest/run", json={"scope": "nope"}).status_code == 400
+    assert c.post("/api/speedtest/settings", json={"interval_h": 7}).status_code == 400
+    assert c.post("/api/speedtest/settings", json={"interval_h": 6}).json()["settings"]["interval_h"] == 6
+    c.post("/api/speedtest/settings", json={"interval_h": 0})
+
+
+def test_speedtest_agent_endpoints_only_in_agent_mode(c):
+    assert c.get("/agent/speed/down?mb=1").status_code == 404      # dashboard mode: no endpoint
+
+
+def test_speedtest_due_and_agent_stream(monkeypatch, tmp_path):
+    from app import speedtest
+    monkeypatch.setattr(speedtest, "RESULTS_FILE", str(tmp_path / "s.json"))
+    monkeypatch.setattr(speedtest, "settings", lambda: {"interval_h": 1, "internet": True, "devices": True})
+    assert speedtest.due()
+    speedtest._store([{"t": int(time.time()), "kind": "internet", "down": 1, "up": 1, "ping": 1}])
+    assert not speedtest.due()
+    assert speedtest.stream_down(999)[0] == speedtest.MAX_AGENT_MB
+    assert speedtest.mbit(125_000_000, 1) == 1000.0

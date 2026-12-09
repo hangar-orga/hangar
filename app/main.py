@@ -17,11 +17,11 @@ import httpx
 from pydantic import BaseModel
 import yaml
 from fastapi import FastAPI, Header, HTTPException, Request, WebSocket
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from fastapi.staticfiles import StaticFiles
 
-from . import alerts, auth, demo, hoststats, i18n, power, sensors, setup, terminal, tlspin, widgetcfg
+from . import alerts, auth, demo, hoststats, i18n, netinfo, power, sensors, setup, speedtest, terminal, tlspin, widgetcfg
 from .auth import COOKIE, ELEV_COOKIE, LOCK_COOKIE, AuthStore, make_router, require_elevated, set_cookie
 from .historydb import HistoryDB
 
@@ -88,6 +88,8 @@ async def fetch_proxmox(cfg):
         return None
     headers = {"Authorization": f"PVEAPIToken={pve['token_id']}={pve['token_secret']}"}
     base = pve["url"].rstrip("/") + "/api2/json"
+    # Adressen des Nodes: Heimnetz-Adresse aus ssh/url, dazu die Tailscale-Adresse, falls url darauf zeigt
+    ips_node = netinfo.ips_of(netinfo.host_of((pve.get("ssh") or {}).get("host")), netinfo.host_of(pve["url"]))
     async with tlspin.PinnedClient(pve["url"], await tlspin.proxmox_verify(pve), headers=headers, timeout=5) as c:
         async def get(path):
             r = await c.get(base + path)
@@ -113,11 +115,16 @@ async def fetch_proxmox(cfg):
             for g, macs in zip(guests, await asyncio.gather(
                     *(guest_macs(get, base, name, g["type"], g["vmid"]) for g in guests))):
                 g["macs"] = macs
+            for g, ips in zip(guests, await asyncio.gather(
+                    *(netinfo.guest_ips(get, name, g["type"], g["vmid"]) if g["status"] == "running" else asyncio.sleep(0, [])
+                      for g in guests))):
+                g["ips"] = ips
             nodes.append({
                 "name": name, "label": label, "online": True,
                 "cpu": round(n.get("cpu", 0) * 100, 1), "cores": n.get("maxcpu"),
                 "mem_used": n.get("mem", 0), "mem_total": n.get("maxmem", 0), "uptime": n.get("uptime", 0),
                 "guests": sorted(guests, key=lambda g: g["vmid"]),
+                "ips": ips_node, "web": [{"port": 8006, "scheme": "https", "title": "Proxmox VE"}] if ips_node else [],
                 "storage": [{"name": s["storage"], "type": s.get("type"), "used": s.get("used", 0),
                              "total": s.get("total", 0)} for s in storage if s.get("active")],
             })
@@ -157,7 +164,7 @@ async def fetch_host(client, host):
 
 DEMO_DEVICES = [
     {"name": "NAS", "address": "192.168.178.20", "mac": "a8:a1:59:aa:bb:01", "os": "linux", "source": "scan",
-     "ssh": {"user": "admin", "port": 22, "host": "192.168.178.20"}, "managed": True,
+     "ssh": {"user": "admin", "port": 22, "host": "192.168.178.20"}, "managed": True, "lan_ip": "192.168.178.20",
      "caps": {"wol": setup.res("ok", "rwol_on", nic="eth0"), "power": setup.res("ok", "rpower_sudo"),
               "smart": setup.res("ok", "rsmart_sudo"), "fans": setup.res("partial", "rfans_read", n=2),
               "docker": setup.res("ok", "rdocker_ok")}},
@@ -173,7 +180,7 @@ async def probe_device(d):
     return await setup.reach(d["address"], tuple(dict.fromkeys((port, 22, 80, 443))))
 
 
-def device_snapshot(cfg, d, res):
+def device_snapshot(cfg, d, res, web=None):
     """Gerät ohne Agent: Status per TCP-Ping, Aktionen nur, wenn die Prüfung sie bestätigt hat."""
     feats = cfg.get("features") or {}
     caps = d.get("caps") or {}
@@ -182,6 +189,7 @@ def device_snapshot(cfg, d, res):
     if feats.get("power_actions") and (d.get("ssh") or {}).get("user") and (caps.get("power") or {}).get("state") == "ok":
         acts.append("power")
     return {"name": d["name"], "address": d.get("address"), "online": bool(online), "ms": ms, "mac": d.get("mac"),
+            "ips": netinfo.ips_of(d.get("lan_ip"), d.get("address")), "web": web or [],
             "wol_na": setup.no_wol_reason(d.get("mac"), d.get("virtual")),
             "tailscale_only": setup.is_tailscale(d.get("address")) and not d.get("lan_ip"),
             "os": d.get("os") or "", "source": d.get("source"), "ssh": bool((d.get("ssh") or {}).get("user")),
@@ -329,6 +337,8 @@ class State:
                 asyncio.gather(*(check_service(client, s) for s in self.cfg.get("services", []))),
                 asyncio.gather(*(probe_device(d) for d in devs_cfg), return_exceptions=True),
             )
+        dev_web = await asyncio.gather(*(netinfo.web_ports(d.get("lan_ip") or d.get("address")) for d in devs_cfg),
+                                       return_exceptions=True)
         hosts = []
         for h, res in zip(hosts_cfg, host_res):
             if isinstance(res, Exception):
@@ -352,7 +362,8 @@ class State:
             self.last_pve = proxmox
         await self.add_sensors(proxmox, errors)
         self.remember_proxmox(proxmox)
-        devices = [device_snapshot(self.cfg, d, r) for d, r in zip(devs_cfg, dev_res)]
+        devices = [device_snapshot(self.cfg, d, r, None if isinstance(w, Exception) else w)
+                   for d, r, w in zip(devs_cfg, dev_res, dev_web)]
         self.snapshot = {"title": self.cfg.get("title", "Hangar"), "hosts": hosts, "proxmox": proxmox,
                          "services": svc_res, "errors": errors, "updated": time.time(), "devices": devices,
                          "setup": setup_info(self.cfg), "power": await self.power_info(proxmox),
@@ -499,9 +510,22 @@ async def lifespan(_app):
         await asyncio.to_thread(state.open_db)
         task = asyncio.create_task(state.loop())
         asyncio.create_task(initial_selftest())
+        asyncio.create_task(speed_scheduler())
     yield
     if task:
         task.cancel()
+
+
+async def speed_scheduler():
+    """Geplante Geschwindigkeitstests (Abstand unter Netzwerk einstellbar, Standard aus)."""
+    await asyncio.sleep(90)
+    while True:
+        try:
+            if await asyncio.to_thread(speedtest.due):
+                await speedtest.run((state.cfg or {}).get("hosts", []), AGENT_TOKEN, "all", DEMO)
+        except Exception as e:  # noqa: BLE001
+            log.warning("Geplanter Speedtest: %r", e)
+        await asyncio.sleep(120)
 
 
 async def initial_selftest():
@@ -543,6 +567,30 @@ def agent_capabilities(x_agent_token: str = Header(default="")):
     if not setup.agent_token_ok(x_agent_token, AGENT_TOKEN):
         raise HTTPException(401, "falsches oder fehlendes Token")
     return {**setup.selftest(), "actions": AGENT_ACTIONS}
+
+
+def _agent_auth(token):
+    if MODE != "agent":
+        raise HTTPException(404)
+    if not AGENT_TOKEN or not hmac.compare_digest(token, AGENT_TOKEN):
+        raise HTTPException(401, "falsches oder fehlendes Token")
+
+
+@app.get("/agent/speed/down")
+def agent_speed_down(mb: int = 8, x_agent_token: str = Header(default="")):
+    """Gegenstelle für den Geschwindigkeitstest: liefert mb Megabyte Zufallsdaten."""
+    _agent_auth(x_agent_token)
+    n, body = speedtest.stream_down(mb)
+    return StreamingResponse(body, media_type="application/octet-stream", headers={"Content-Length": str(n * 1024 * 1024)})
+
+
+@app.post("/agent/speed/up")
+async def agent_speed_up(request: Request, x_agent_token: str = Header(default="")):
+    _agent_auth(x_agent_token)
+    n = 0
+    async for chunk in request.stream():
+        n += len(chunk)
+    return {"bytes": n}
 
 
 @app.post("/agent/containers/{name}/{action}")
@@ -897,6 +945,46 @@ if MODE == "dashboard":
         if not tg:
             raise HTTPException(404, "Für diese Maschine ist kein SSH-Zugang eingetragen (ssh: {user: …}).")
         return tg
+
+    def _speed_info():
+        cfg = state.cfg or {}
+        names = [h["name"] for h in cfg.get("hosts", []) if h.get("agent") and not h.get("local")]
+        if DEMO:
+            names = [h["name"] for h in (state.snapshot or {}).get("hosts", [])]
+        return {"settings": speedtest.settings(), "running": speedtest.running(), "intervals": list(speedtest.INTERVALS_H),
+                "results": (speedtest.load_results() if not DEMO else getattr(state, "demo_speed", []))[-60:], "hosts": names}
+
+    @app.get("/api/speedtest")
+    def speedtest_info():
+        return _speed_info()
+
+    class SpeedRun(BaseModel):
+        scope: str = "all"
+
+    @app.post("/api/speedtest/run")
+    async def speedtest_run(body: SpeedRun):
+        if body.scope not in ("all", "internet", "devices"):
+            raise HTTPException(400, "Unbekannter Test.")
+        hosts = [{"name": n} for n in _speed_info()["hosts"]] if DEMO else (state.cfg or {}).get("hosts", [])
+        new = await speedtest.run(hosts, AGENT_TOKEN, body.scope, DEMO)
+        if new is None:
+            raise HTTPException(409, "Es läuft schon ein Geschwindigkeitstest.")
+        if DEMO:
+            state.demo_speed = (getattr(state, "demo_speed", []) + new)[-60:]
+        return {"new": new}
+
+    class SpeedSettings(BaseModel):
+        interval_h: int
+        internet: bool = True
+        devices: bool = True
+
+    @app.post("/api/speedtest/settings")
+    def speedtest_settings(body: SpeedSettings):
+        try:
+            speedtest.save_settings(body.interval_h, body.internet, body.devices)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        return _speed_info()
 
     @app.get("/api/alerts")
     def alerts_info():
