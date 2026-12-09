@@ -82,7 +82,17 @@ def demo(walk):
     temps = [{"id": "coretemp-1", "group": "CPU", "label": "Package id 0", "c": cpu, "crit": 100}] + [
         {"id": f"coretemp-{i + 2}", "group": "CPU", "label": f"Core {i}", "c": round(cpu - 3 + i % 2, 1), "crit": 100} for i in range(4)
     ] + [{"id": "acpitz-1", "group": "Mainboard", "label": "acpitz", "c": 28.0, "crit": None}]
-    return {"version": 1, "cpu_temp": cpu, "temps": temps, "fans": fans, "disks": disks,
+    hba = round(walk("hbatemp", 62, 0.8, 50, 80), 1)
+    temps.append({"id": "pci-0000:01:00.0", "group": "PCIe", "label": "SAS HBA", "c": hba, "crit": None})
+    pcie = [{"id": "0000:01:00.0", "slot": "01:00.0", "class": "Serial Attached SCSI controller", "kind": "0107",
+             "name": "Broadcom / LSI SAS2308 PCI-Express Fusion-MPT SAS-2", "driver": "mpt3sas", "speed": "8.0 GT/s", "width": 8,
+             "max_speed": "8.0 GT/s", "max_width": 8, "temp": hba},
+            {"id": "0000:04:00.0", "slot": "04:00.0", "class": "Ethernet controller", "kind": "0200",
+             "name": "Realtek RTL8111/8168 Gigabit Ethernet", "driver": "r8169", "speed": "2.5 GT/s", "width": 1,
+             "max_speed": "2.5 GT/s", "max_width": 1, "temp": None},
+            {"id": "0000:00:17.0", "slot": "00:17.0", "class": "SATA controller", "kind": "0106", "name": "Intel Chipset SATA Controller",
+             "driver": "ahci", "speed": None, "width": None, "max_speed": None, "max_width": None, "temp": None}]
+    return {"version": 1, "cpu_temp": cpu, "temps": temps, "fans": fans, "disks": disks, "pcie": pcie,
             "allow": {"smart_tests": True, "fans": True}, "limits": {"min_percent": 20, "full_by": 80}}
 
 

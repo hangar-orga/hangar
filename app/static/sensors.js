@@ -14,6 +14,8 @@ Object.assign(I18N.de, {
   smartNoTests: "Noch nie getestet.", smartPassed: "bestanden", smartFailedT: "fehlgeschlagen", smartAtHours: "bei {h} h",
   smartDetails: "Alle SMART-Werte", attrName: "Wert", attrNow: "Normiert", attrThresh: "Grenze", attrRaw: "Rohwert",
   smartTestsOff: "Selbsttests sind ausgeschaltet.", tShort: "Kurz", tLong: "Lang",
+  smartRunningNoP: "Selbsttest läuft …", smartRunningHint: "Diese Platte meldet keinen Fortschritt. Das Ergebnis erscheint hier, sobald der Test fertig ist.",
+  pcie: "PCIe-Geräte", pcieMore: "Weitere Geräte ({n})", pcieLink: "Anbindung", pcieDriver: "Treiber", pcieSlow: "läuft langsamer als möglich ({max})",
 });
 Object.assign(I18N.en, {
   sensTemps: "Temperatures", fans: "Fans", disks: "Disks", fanCpu: "CPU fan", fanCase: "Case fan", fanN: "Fan {n}",
@@ -30,6 +32,8 @@ Object.assign(I18N.en, {
   smartNoTests: "Never tested.", smartPassed: "passed", smartFailedT: "failed", smartAtHours: "at {h} h",
   smartDetails: "All SMART values", attrName: "Attribute", attrNow: "Normalised", attrThresh: "Threshold", attrRaw: "Raw",
   smartTestsOff: "Self-tests are turned off.", tShort: "Short", tLong: "Long",
+  smartRunningNoP: "Self-test running …", smartRunningHint: "This disk does not report progress. The result appears here when the test is done.",
+  pcie: "PCIe devices", pcieMore: "More devices ({n})", pcieLink: "Link", pcieDriver: "Driver", pcieSlow: "running slower than possible ({max})",
 });
 
 const fanDraft = {};   // ungespeicherte Kurven
@@ -192,7 +196,9 @@ function diskCard(d, s) {
   return `<div class="card disk-card">
     <div class="fan-head"><div><h3>${icon("disk")}${esc(d.model)}</h3><p class="muted">/dev/${esc(d.disk)} · ${bytes(d.size)} · ${d.kind.toUpperCase()}</p></div>${diskHealth(d)}</div>
     <dl class="disk-facts">${facts.map(([k, v, sub]) => `<div><dt>${k}</dt><dd>${v}${sub ? `<small>${sub}</small>` : ""}</dd></div>`).join("")}</dl>
-    ${d.running ? `<div class="smart-run"><p>${t("smartRunning", { p: d.running.percent })}</p><div class="smart-bar"><i style="width:${d.running.percent}%"></i></div></div>` : ""}
+    ${d.running ? (d.running.percent == null
+      ? `<div class="smart-run"><p>${t("smartRunningNoP")}</p><div class="smart-bar indeterminate"><i></i></div><p class="muted small">${t("smartRunningHint")}</p></div>`
+      : `<div class="smart-run"><p>${t("smartRunning", { p: d.running.percent })}</p><div class="smart-bar"><i style="width:${d.running.percent}%"></i></div></div>`) : ""}
     ${d.passed == null ? "" : tests ? `<ul class="alert-log">${tests}</ul>` : `<p class="muted small">${t("smartNoTests")}</p>`}
     <div class="btns">${can ? (d.running ? btn("abort", t("smartAbort")) : btn("short", t("smartShort")) + btn("long", t("smartLong"))) : ""}</div>
     ${d.attributes?.length ? `<details class="smart-details" data-host="${key}" ${openDetails.has(key) ? "open" : ""}><summary>${t("smartDetails")}</summary>
@@ -212,14 +218,32 @@ document.addEventListener("click", async (e) => {
   } catch (ex) { toast(ex.message, true); } finally { b.disabled = false; b.classList.remove("busy"); setTimeout(tick, 1200); }
 });
 
+// ---------------- PCIe-Geräte
+function pcieCard(p) {
+  const slow = p.speed && p.max_speed && (p.speed !== p.max_speed || p.width !== p.max_width);
+  const link = p.speed ? `${esc(p.speed)} ×${p.width}` : "";
+  return `<div class="card disk-card"><div class="fan-head"><div><h3>${icon("cpu")}${esc(p.name)}</h3>
+    <p class="muted">${esc(p.class)} · ${esc(p.slot)}</p></div>${p.temp != null ? status(p.temp >= 85 ? "warning" : "good", `${num(p.temp)} °C`, true) : ""}</div>
+    <dl class="disk-facts">${[link && [t("pcieLink"), link, slow ? t("pcieSlow", { max: `${p.max_speed} ×${p.max_width}` }) : ""],
+      p.driver && [t("pcieDriver"), esc(p.driver)]].filter(Boolean).map(([k, v, sub]) => `<div><dt>${k}</dt><dd>${v}${sub ? `<small>${sub}</small>` : ""}</dd></div>`).join("")}</dl></div>`;
+}
+function pcieBlock(s) {
+  const all = s.pcie || []; if (!all.length) return "";
+  const main = all.filter((p) => p.speed || p.temp != null), rest = all.filter((p) => !main.includes(p));
+  return `${sectionTitle("cpu", t("pcie"))}<div class="fan-grid">${main.map(pcieCard).join("")}</div>
+    ${rest.length ? `<details class="smart-details" data-host="pcie-more" ${openDetails.has("pcie-more") ? "open" : ""}><summary>${t("pcieMore", { n: rest.length })}</summary>
+      <table><tbody>${rest.map((p) => `<tr><td>${esc(p.name)}</td><td class="muted">${esc(p.class)}</td><td>${esc(p.driver || "–")}</td></tr>`).join("")}</tbody></table></details>` : ""}`;
+}
+
 // ---------------- Bereich auf der Node-Seite
 function sensorsBlock(m) {
   const s = m.node.sensors; if (!s) return "";
-  const temps = [...s.temps].sort((a, b) => (a.group !== "CPU") - (b.group !== "CPU")).map((x) => `<div class="temp-chip${x.c >= (x.crit || 100) - 15 ? " hot" : ""}"><span>${x.group === "CPU" ? esc(x.label.replace("Package id 0", "CPU")) : x.group}</span><b>${num(x.c)} °C</b></div>`).join("");
+  const temps = [...s.temps].sort((a, b) => (a.group !== "CPU") - (b.group !== "CPU")).map((x) => `<div class="temp-chip${x.c >= (x.crit || 100) - 15 ? " hot" : ""}"><span>${x.group === "CPU" ? esc(x.label.replace("Package id 0", "CPU")) : x.group === "PCIe" ? esc(x.label.replace(/^.*?(SAS\d+\w*).*$/, "$1 HBA").slice(0, 22)) : x.group}</span><b>${num(x.c)} °C</b></div>`).join("");
   return `${temps ? `${sectionTitle("temp", t("sensTemps"))}<div class="card temp-grid">${temps}</div>` : ""}
     ${s.fans.length ? `${sectionTitle("fan", t("fans"))}<div class="fan-grid">${s.fans.map((f) => fanCard(f, s)).join("")}</div>
       <p class="hint">${s.fans.some((f) => fanEditable(f, s)) ? t("fanHint") : t("fanOff")}</p>` : ""}
     ${s.disks.length ? `${sectionTitle("disk", t("disks"))}<div class="fan-grid">${s.disks.map((d) => diskCard(d, s)).join("")}</div>
-      ${s.allow.smart_tests && pw().smart_tests ? "" : `<p class="hint">${t("smartTestsOff")}</p>`}` : ""}`;
+      ${s.allow.smart_tests && pw().smart_tests ? "" : `<p class="hint">${t("smartTestsOff")}</p>`}` : ""}
+    ${pcieBlock(s)}`;
 }
 if (typeof last !== "undefined" && last) render(last);
