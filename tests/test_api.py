@@ -137,3 +137,62 @@ def test_services_auto_toggle(c):
     assert c.post("/api/services/auto", json={"reset": True}).json()["hidden"] == []
     assert "services:" in c.get("/api/services/auto/yaml").json()["yaml"]
     c.post("/api/services/auto", json={"enabled": False})
+
+
+@pytest.mark.parametrize("host", ["x/static/?", "x/api/auth/?", "x/?", "x/static/x#"])
+def test_login_cannot_be_bypassed_with_forged_host_header(host):
+    """Regression: a manipulated Host header must not turn a private path into a public one."""
+    with TestClient(main.app) as anon:
+        assert anon.get("/api/overview").status_code in (401, 423)
+        r = anon.get("/api/overview", headers={"Host": host})
+        assert r.status_code in (401, 423, 400), (host, r.status_code)
+
+
+def test_security_headers_on_every_response(c):
+    for path in ("/", "/api/overview"):
+        h = c.get(path).headers
+        assert h["x-content-type-options"] == "nosniff" and h["x-frame-options"] == "DENY"
+
+
+def test_forwarded_for_only_trusted_from_loopback():
+    from types import SimpleNamespace as NS
+    from app import auth
+    mk = lambda ip: NS(client=NS(host=ip), headers={"x-forwarded-for": "9.9.9.9"})
+    assert auth._client(mk("192.168.1.50")) == "192.168.1.50"   # LAN client cannot pick its own address
+    assert auth._client(mk("127.0.0.1")) == "9.9.9.9"           # local proxy (tailscale serve) can
+
+
+def test_first_account_needs_setup_code(tmp_path, monkeypatch):
+    from app import auth
+    monkeypatch.setattr(auth, "SETUP_TOKEN_REQUIRED", True)
+    store = auth.AuthStore(str(tmp_path / "a.json"))
+    assert store.data["setup_token"]
+    from fastapi import FastAPI
+    app = FastAPI()
+    app.include_router(auth.make_router(store, lambda: True))
+    with TestClient(app) as cl:
+        body = {"username": "admin", "password": "a-long-password"}
+        assert cl.post("/api/auth/setup", json=body).status_code == 403
+        assert cl.post("/api/auth/setup", json={**body, "setup_token": "nope"}).status_code == 403
+        assert cl.post("/api/auth/setup", json={**body, "setup_token": store.data["setup_token"]}).status_code == 200
+        assert "setup_token" not in store.data
+
+
+def test_logout_revokes_session(tmp_path):
+    from app import auth
+    store = auth.AuthStore(str(tmp_path / "b.json"))
+    store.data["user"] = {"name": "a", "pw": "x", "totp": None, "totp_last": -1, "passkeys": [], "sv": 0}
+    tok = store.make_session()
+    assert store.check_session(tok)
+    store.revoke(tok)
+    assert not store.check_session(tok)
+
+
+def test_csp_allows_only_own_scripts_and_the_inline_hash(c):
+    csp = c.get("/").headers["content-security-policy"]
+    assert "script-src 'self' 'sha256-" in csp and "unsafe-inline" not in csp and "frame-ancestors 'none'" in csp
+
+
+def test_config_env_expansion_keeps_dollar_in_passwords(monkeypatch):
+    monkeypatch.setenv("HANGAR_T", "geheim")
+    assert main._expand_env("a: ${HANGAR_T}\nb: pa$$word$1\nc: ${NOPE}") == "a: geheim\nb: pa$$word$1\nc: ${NOPE}"

@@ -132,3 +132,45 @@ def test_autoservices_discover(tmp_path, monkeypatch):
     found = autoservices.discover(hosts, [{"name": "P", "url": "https://192.168.1.5:9000"}], hidden=["http://192.168.1.5:7000"])
     assert [(s["name"], s["url"]) for s in found] == [("jellyfin", "http://192.168.1.5:8123")]   # config.yml wins, hidden, protected skipped
     assert "services:" in autoservices.yaml_of(found) and "jellyfin" in autoservices.yaml_of(found)
+
+
+def test_update_signature_pinned_after_first_use(tmp_path, monkeypatch):
+    monkeypatch.setattr(selfupdate, "DATA_DIR", str(tmp_path / "dash"))
+    pub, sig = selfupdate.sign(b"package")
+    agent = tmp_path / "agent"
+    monkeypatch.setattr(selfupdate, "DATA_DIR", str(agent))
+    monkeypatch.delenv("UPDATE_PUBKEY", raising=False)
+    with pytest.raises(ValueError):
+        selfupdate.verify(b"package", "", "")                 # unsigned
+    with pytest.raises(ValueError):
+        selfupdate.verify(b"tampered", pub, sig)              # wrong content
+    selfupdate.verify(b"package", pub, sig)                   # first valid package pins the key
+    assert (agent / "update-pubkey").read_text() == pub
+    monkeypatch.setattr(selfupdate, "DATA_DIR", str(tmp_path / "other"))
+    other_pub, other_sig = selfupdate.sign(b"package")
+    monkeypatch.setattr(selfupdate, "DATA_DIR", str(agent))
+    with pytest.raises(ValueError):
+        selfupdate.verify(b"package", other_pub, other_sig)   # valid signature, but from a different dashboard
+
+
+def test_recreate_rolls_back_when_rename_fails():
+    calls = []
+
+    class R:
+        def __init__(self, code=204, body=None):
+            self.status_code, self._b, self.text = code, body or {}, ""
+        def json(self):
+            return self._b
+
+    class C:
+        def post(self, url, **kw):
+            calls.append(url.rsplit("/", 1)[-1])
+            return R(500) if url.endswith("/rename") and "_hangar_old_" in str(kw.get("params")) else R(204)
+        def delete(self, *a, **k):
+            return R()
+
+    info = {"Name": "/web", "Id": "abc", "State": {"Running": True}, "Config": {"Image": "x"}, "HostConfig": {}}
+    import pytest
+    with pytest.raises(Exception):
+        dockerupdate.recreate(C(), info, "x")
+    assert calls[-1] == "start"       # the old container is started again

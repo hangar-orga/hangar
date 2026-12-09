@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.2.18-alpha – security release
+
+Fixes from a security review (login bypass, token leaks, update channel, hardening). **Behaviour changes are marked.** After updating: rebuild the dashboard, then update the agents.
+
+- Fixed (critical): the login could be bypassed with a forged `Host` header (e.g. `Host: x/static/?`). The login
+  check now uses the path the router really uses. Regression test added. Dependencies updated (Starlette 1.10,
+  FastAPI 0.166, asyncssh 2.24, ...), `pip-audit` finds nothing
+- **Changed:** the first account needs a setup code (container log / `install.sh`). Existing installs are unaffected
+- **Changed:** agent code updates are signed by the dashboard (Ed25519). The agent pins the key at the first update
+  (or via `UPDATE_PUBKEY`). Agents older than 0.2.18 still take the first push (they ignore the signature); from 0.2.18 on the token alone no longer pushes code
+- **Changed:** the dashboard's helper allows only `containers` by default. For reboot/shutdown and updates set
+  `HANGAR_HELPER_ACTIONS=containers,power,updates` in `.env`
+- New: adding an agent shows the https certificate fingerprint; the token is only sent after you confirm it
+- Fixed: adding a device with an agent URL / SSH user, or changing agent, address or SSH user, needs a fresh sign-in.
+  Deleting a device, saving alert settings and renewing the widget token too
+- Fixed: agent code updates are import-checked as the unprivileged user, never as root
+- Fixed: `X-Forwarded-For` is only trusted from loopback (e.g. `tailscale serve`) or from `TRUSTED_PROXIES`
+- Fixed: open terminals close on sign-out, password change and "sign out everywhere"; sign-out really revokes the cookie
+- Hardened: security headers; container names, actions and Proxmox node names are validated; link schemes from agents
+  are limited to http/https; dashboard and agent run with a read-only root file system and minimal capabilities
+- Hardened: Content-Security-Policy with `script-src 'self'` plus the hash of the one inline script (no `unsafe-inline`);
+  the iPhone widget sends its token as a header, not in the URL (old widgets keep working); speedtest settings and widget
+  config need a fresh sign-in; `config.yml` only expands `${NAME}`, a plain `$` in a password stays as typed
+- Fixed: a container update whose stop/rename step fails now starts the old container again (rollback)
+- Supply chain: hash-locked `requirements.txt` (`requirements.in` is the source), GitHub Actions pinned by commit,
+  Dependabot, `pip-audit` and `bandit` in CI
+
 ## 0.2.17-alpha – services keep themselves up to date
 
 - New: "Detect services automatically" on the Services tab. Hangar finds the web interfaces on every host with an agent

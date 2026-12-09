@@ -76,7 +76,7 @@ def _routes():
             continue
         net = socket.inet_ntoa(struct.pack("<I", int(f[1], 16)))
         mask = socket.inet_ntoa(struct.pack("<I", int(f[7], 16)))
-        if mask == "0.0.0.0":
+        if mask == "0.0.0.0":  # nosec B104
             continue
         out.append((ipaddress.ip_network(f"{net}/{mask}", strict=False), f[0]))
     return out
@@ -199,7 +199,17 @@ def _pve_error(r):
     return f"Proxmox: HTTP {r.status_code} {msg.strip()}"
 
 
+_NODE_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]{0,62}$")
+
+
+def _node(node):
+    if not _NODE_RE.match(str(node)):
+        raise ValueError("Ungültiger Proxmox-Node-Name.")
+    return node
+
+
 async def pve_lan_ip(pve, node):
+    node = _node(node)
     """Heimnetz-IP des Nodes: Interface mit Gateway (meist vmbr0)."""
     async with await _pve_client(pve) as c:
         r = await c.get(f"/nodes/{node}/network")
@@ -222,6 +232,7 @@ async def pve_permissions(pve):
 
 
 async def pve_node_power(pve, node, action):
+    node = _node(node)
     cmd = {"reboot": "reboot", "shutdown": "shutdown"}.get(action)
     if not cmd:
         raise ValueError("unbekannte Aktion")
@@ -233,6 +244,7 @@ async def pve_node_power(pve, node, action):
 
 
 async def pve_guest_power(pve, node, kind, vmid, action):
+    node = _node(node)
     if action not in ("start", "shutdown", "reboot", "stop"):
         raise ValueError("unbekannte Aktion")
     path = "qemu" if kind == "vm" else "lxc"

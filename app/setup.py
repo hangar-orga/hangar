@@ -1098,6 +1098,7 @@ class HostReq(BaseModel):
     password: str = ""
     kind: str = ""       # "linux" | "proxmox" | "watch"
     previous: str = ""   # beim Bearbeiten: bisheriger Name
+    agent_fp: str = ""   # vom Nutzer bestätigter SHA-256-Fingerabdruck des Agent-Zertifikats
 
 
 class MachineReq(BaseModel):
@@ -1304,6 +1305,22 @@ def make_router(state, auth_store, auth_enabled, agent_token_fn):
         cfg = state.cfg or {}
         return {str(h.get("name", "")).lower() for h in (cfg.get("hosts") or []) + (cfg.get("devices") or [])}
 
+    async def _confirm_agent_cert(agent, confirmed):
+        """Das Agent-Token geht erst an einen Agent, dessen Zertifikat der Nutzer gesehen und bestätigt hat
+        (kein "trust on first use" mit Token). Schon gemerkte Zertifikate brauchen keine Bestätigung."""
+        base = await tlspin.agent_base(agent)
+        if not base.startswith("https://") or tlspin.key_of(base) in tlspin.load():
+            return
+        p = urlparse(base)
+        try:
+            fp = tlspin.fingerprint(await asyncio.to_thread(tlspin._peer_cert, p.hostname, p.port or 443))
+        except OSError:
+            return          # nicht erreichbar: es wird auch nichts gesendet
+        if (confirmed or "").strip().upper() != fp:
+            raise HTTPException(409, detail={"confirm_cert": fp, "message":
+                f"Bitte das Zertifikat des Agents bestätigen (SHA-256 {fp}). Auf dem Agent steht derselbe Wert im Log: "
+                "docker logs hangar-agent | grep SHA-256"})
+
     @r.post("/hosts")
     async def add_host(body: HostReq, request: Request):
         """Gerät anlegen oder ändern. Klappt die Anmeldung mit Passwort nicht, wird nichts gespeichert."""
@@ -1340,8 +1357,13 @@ def make_router(state, auth_store, auth_enabled, agent_token_fn):
         if user:
             entry["ssh"] = {"user": user, "port": port}
         key_installed = None
-        if user and password:
+        # Das Agent-Token geht an die hier eingetragene Adresse (check_remote), SSH-Ziel und Adresse entscheiden,
+        # wohin Schlüssel und Zugriffe gehen: Änderungen daran brauchen frische Anmeldung, nicht nur eine Sitzung.
+        if (user and password) or (old is None and (agent or user)) or (old is not None and (
+                agent != (old.get("agent") or "") or address != old.get("address")
+                or (user and user != (old.get("ssh") or {}).get("user")))):
             require_elevated(auth_store, request, auth_enabled)
+        if user and password:
             try:
                 await install_key({"host": address, "port": port, "user": user}, password)
             except Exception as e:  # noqa: BLE001
@@ -1349,6 +1371,8 @@ def make_router(state, auth_store, auth_enabled, agent_token_fn):
             key_installed = True
             log.warning("Hangar-Schlüssel auf %s@%s eingetragen (von %s)", user, address,
                         request.client.host if request.client else "?")
+        if agent:
+            await _confirm_agent_cert(agent, body.agent_fp)
         entry["check"] = await check_remote(entry, agent_token_fn())
         apply_check(entry, entry["check"])
         names = {name.lower(), (previous or name).lower()}
@@ -1367,7 +1391,8 @@ def make_router(state, auth_store, auth_enabled, agent_token_fn):
         return {**public_entry(entry), "key_installed": key_installed}
 
     @r.delete("/hosts/{name}")
-    def delete_host(name: str):
+    def delete_host(name: str, request: Request):
+        require_elevated(auth_store, request, auth_enabled)
         found = []
 
         def apply(d):
@@ -1412,7 +1437,8 @@ def make_router(state, auth_store, auth_enabled, agent_token_fn):
         return result
 
     @r.post("/alerts")
-    def save_alerts(body: AlertsReq):
+    def save_alerts(body: AlertsReq, request: Request):
+        require_elevated(auth_store, request, auth_enabled)   # das ntfy-Ziel bekäme sonst jede Meldung
         if (state.cfg or {}).get("_setup", {}).get("alerts_locked"):
             raise HTTPException(409, "Benachrichtigungen sind in config.yml eingerichtet und werden dort geändert.")
         if not body.topic.strip():

@@ -60,7 +60,7 @@ def probe(address, port):
     for scheme in ("http", "https"):
         try:
             # verify=False: Selbstgespräch mit dem eigenen Host, es wird nichts Vertrauliches gesendet
-            with httpx.Client(verify=False, timeout=1.5, trust_env=False) as c:
+            with httpx.Client(verify=False, timeout=1.5, trust_env=False) as c:  # nosec B501
                 with c.stream("GET", f"{scheme}://{address}:{port}/", headers={"Accept": "text/html"}) as r:
                     html = "text/html" in r.headers.get("content-type", "")
                     if not (r.status_code in (301, 302, 303, 307, 308, 401) or (html and r.status_code < 500)):

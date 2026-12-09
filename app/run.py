@@ -87,7 +87,7 @@ def main():
         os.execvp("uvicorn", ["uvicorn", "app.helper:app", "--uds", HELPER_SOCK, "--no-access-log", "--log-level", "warning"])
 
     port = os.environ.get("PORT", "8080")
-    args = ["uvicorn", "app.main:app", "--host", os.environ.get("BIND", "0.0.0.0"), "--port", port]
+    args = ["uvicorn", "app.main:app", "--host", os.environ.get("BIND", "0.0.0.0"), "--port", port]  # nosec B104
     if mode == "agent" and os.environ.get("AGENT_TLS", "1") != "0":
         crt, key = ensure_agent_cert()
         args += ["--ssl-certfile", crt, "--ssl-keyfile", key]

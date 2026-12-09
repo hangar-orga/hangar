@@ -149,12 +149,14 @@ def recreate(c, info, image_ref, netmode=None):
     old = info["Id"]
     was_running = bool(info["State"].get("Running"))
     body, extra = _create_body(info, image_ref, netmode)
-    if was_running:
-        _check(c.post(f"http://docker/containers/{old}/stop", params={"t": 20}), (204, 304))
     backup = f"{name}_hangar_old_{int(time.time())}"
-    _check(c.post(f"http://docker/containers/{old}/rename", params={"name": backup}))
+    renamed = False
     new = None
     try:
+        if was_running:
+            _check(c.post(f"http://docker/containers/{old}/stop", params={"t": 20}), (204, 304))
+        _check(c.post(f"http://docker/containers/{old}/rename", params={"name": backup}))
+        renamed = True
         new = _check(c.post("http://docker/containers/create", params={"name": name}, json=body)).json()["Id"]
         for net, ep in extra.items():
             _check(c.post(f"http://docker/networks/{net}/connect", json={"Container": new, "EndpointConfig": ep}))
@@ -164,7 +166,8 @@ def recreate(c, info, image_ref, netmode=None):
     except Exception as e:  # noqa: BLE001  alles zurückdrehen
         if new:
             c.delete(f"http://docker/containers/{new}", params={"force": "true"})
-        c.post(f"http://docker/containers/{old}/rename", params={"name": name})
+        if renamed:
+            c.post(f"http://docker/containers/{old}/rename", params={"name": name})
         if was_running:
             c.post(f"http://docker/containers/{old}/start")
         raise RuntimeError(f"Update fehlgeschlagen, der alte Container läuft wieder: {e}") from e

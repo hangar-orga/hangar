@@ -3,6 +3,8 @@ import re
 """Hangar. MODE=dashboard (Standard) sammelt alles und liefert die Weboberfläche,
 MODE=agent liefert nur die Systemwerte des eigenen Hosts unter /agent/stats."""
 import asyncio
+import base64
+import hashlib
 import hmac
 import logging
 import os
@@ -30,6 +32,7 @@ log = logging.getLogger("dashboard")
 MODE = os.environ.get("MODE", "dashboard")
 AGENT_TOKEN = os.environ.get("AGENT_TOKEN", "")
 # Agent: welche Aktionen dieser Host zulässt (Opt-in auf dem Host selbst), z. B. AGENT_ACTIONS=containers
+NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$")
 AGENT_ACTIONS = sorted(a for a in os.environ.get("AGENT_ACTIONS", "").replace(" ", "").split(",") if a)
 DEMO = os.environ.get("DEMO", "0") == "1"
 STATIC = Path(__file__).parent / "static"
@@ -41,13 +44,29 @@ HISTORY_DB = os.environ.get("HISTORY_DB", "/data/history.db")
 RANGES = {"15m": 900, "1h": 3600, "6h": 21600, "24h": 86400, "7d": 7 * 86400, "30d": 30 * 86400}
 
 
+def _csp():
+    """Skripte nur von der eigenen Seite plus das eine Inline-Skript in index.html (per Hash, sonst nichts Inline)."""
+    html = (Path(__file__).parent / "static" / "index.html").read_text(encoding="utf-8")
+    hashes = " ".join("'sha256-" + base64.b64encode(hashlib.sha256(m.encode()).digest()).decode() + "'"
+                      for m in re.findall(r"<script>(.*?)</script>", html, re.S))
+    return (f"script-src 'self' {hashes}; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'")
+
+
+def _expand_env(text):
+    """Nur ${NAME} aus der Umgebung einsetzen (unbekannte bleiben stehen); ein einzelnes $ in Passwörtern bleibt unberührt."""
+    return re.sub(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}", lambda m: os.environ.get(m.group(1), m.group(0)), text)
+
+
+CSP = _csp()
+
+
 def load_config():
     """config.yml (optional) + Einstellungen aus dem Einrichtungsassistenten (data/setup.json).
     Fehlt config.yml (oder hat Docker an ihrer Stelle einen leeren Ordner angelegt), startet Hangar trotzdem."""
     path = os.environ.get("CONFIG", "config.yml")
     if os.path.isfile(path):
         with open(path) as f:
-            raw = yaml.safe_load(os.path.expandvars(f.read())) or {}
+            raw = yaml.safe_load(_expand_env(f.read())) or {}
         if not isinstance(raw, dict):
             raise ValueError("config.yml: oberste Ebene muss aus Schlüsseln bestehen (title:, hosts: …)")
     else:
@@ -338,7 +357,7 @@ class State:
         hosts_cfg = self.cfg.get("hosts", [])
         devs_cfg = self.cfg.get("devices") or []
         # Dienst-Checks und Steckdosen ohne Token: hier reicht "antwortet etwas". Alles mit Token läuft über tlspin.
-        async with httpx.AsyncClient(verify=False, follow_redirects=True) as client:
+        async with httpx.AsyncClient(verify=False, follow_redirects=True) as client:  # nosec B501
             host_res, pve_res, svc_res, dev_res = await asyncio.gather(
                 asyncio.gather(*(fetch_host(client, h) for h in hosts_cfg), return_exceptions=True),
                 asyncio.gather(fetch_proxmox(self.cfg), return_exceptions=True),
@@ -353,7 +372,7 @@ class State:
                         for h, r in zip(hosts_cfg, host_res)]
                 auto = autoservices.discover(seen, self.cfg.get("services", []), asup["hidden"])
         if auto:
-            async with httpx.AsyncClient(verify=False, follow_redirects=True) as client:
+            async with httpx.AsyncClient(verify=False, follow_redirects=True) as client:  # nosec B501
                 svc_res = list(svc_res) + list(await asyncio.gather(*(check_service(client, s) for s in auto)))
         dev_web = await asyncio.gather(*(netinfo.web_ports(d.get("lan_ip") or d.get("address")) for d in devs_cfg),
                                        return_exceptions=True)
@@ -633,7 +652,8 @@ def agent_container_update(name: str, check: bool = False, x_agent_token: str = 
 
 
 @app.post("/agent/update")
-async def agent_code_update(request: Request, x_agent_token: str = Header(default="")):
+async def agent_code_update(request: Request, x_agent_token: str = Header(default=""),
+                            x_update_key: str = Header(default=""), x_update_sig: str = Header(default="")):
     """Neuen Hangar-Code vom Dashboard annehmen und neu starten (siehe selfupdate.py)."""
     _agent_auth(x_agent_token)
     if "updates" not in AGENT_ACTIONS:
@@ -644,6 +664,7 @@ async def agent_code_update(request: Request, x_agent_token: str = Header(defaul
         if len(data) > selfupdate.MAX_BYTES:
             raise HTTPException(413, "Update-Paket zu groß.")
     try:
+        await asyncio.to_thread(selfupdate.verify, data, x_update_key, x_update_sig)
         new = await asyncio.to_thread(selfupdate.apply, data)
     except ValueError as e:
         raise HTTPException(409, str(e))
@@ -707,13 +728,15 @@ if MODE == "dashboard":
     async def revalidate_app_files(request: Request, call_next):
         # Ohne diese Angabe cachen Browser nach eigenem Ermessen und mischen nach Updates alte und neue Dateien
         response = await call_next(request)
-        if request.url.path == "/" or request.url.path.startswith("/static/"):
+        if request.scope["path"] == "/" or request.scope["path"].startswith("/static/"):
             response.headers.setdefault("Cache-Control", "no-cache")
         return response
 
     @app.middleware("http")
     async def require_login(request: Request, call_next):
-        path = request.url.path
+        # scope["path"] ist der Pfad, den das Routing wirklich nutzt. request.url wird aus dem (fälschbaren)
+        # Host-Header neu zusammengesetzt und darf nie über "öffentlich" entscheiden.
+        path = request.scope["path"]
         if (path in PUBLIC_PATHS or path.startswith("/static/") or path.startswith("/api/auth/")
                 or not auth_enabled()):
             return await call_next(request)
@@ -731,6 +754,15 @@ if MODE == "dashboard":
             return response
         return JSONResponse({"detail": i18n.tr("nicht angemeldet", i18n.wants_en(request.headers)),
                              "setup_needed": not auth_store.user}, status_code=401)
+
+    @app.middleware("http")
+    async def security_headers(request: Request, call_next):
+        response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        response.headers.setdefault("Content-Security-Policy", CSP)
+        return response
 
     def _widget_source(request):
         src = open(os.path.join(os.path.dirname(__file__), "scriptable-widget.js"), encoding="utf-8").read()
@@ -1037,7 +1069,8 @@ if MODE == "dashboard":
         devices: bool = True
 
     @app.post("/api/speedtest/settings")
-    def speedtest_settings(body: SpeedSettings):
+    def speedtest_settings(body: SpeedSettings, request: Request):
+        require_elevated(auth_store, request, auth_enabled)
         try:
             speedtest.save_settings(body.interval_h, body.internet, body.devices)
         except ValueError as e:
@@ -1182,7 +1215,10 @@ if MODE == "dashboard":
             return
         await ws.accept()
         who = ws.headers.get("x-forwarded-for") or (ws.client.host if ws.client else "?")
-        await terminal.session(ws, tg, c, r, label=tg["label"], who=who, en=lang == "en")
+        sess = ws.cookies.get(COOKIE)
+        # Sitzung weiter gültig? (Logout, Passwortwechsel und "überall abmelden" beenden das Terminal)
+        alive = (lambda: auth_store.check_session(sess)) if auth_enabled() else None
+        await terminal.session(ws, tg, c, r, label=tg["label"], who=who, en=lang == "en", alive=alive)
         try:
             await ws.close()
         except Exception:  # noqa: BLE001
@@ -1191,6 +1227,8 @@ if MODE == "dashboard":
     @app.post("/api/hosts/{host}/containers/{name}/{action}")
     async def container_action(host: str, name: str, action: str, request: Request):
         require_elevated(auth_store, request, auth_enabled, "containers")
+        if not NAME_RE.match(name) or action not in ("start", "stop", "restart"):
+            raise HTTPException(400, "Ungültiger Container oder ungültige Aktion.")
         snap_host = next((h for h in (state.snapshot or {}).get("hosts", []) if h["name"] == host), None)
         cfg_host = next((h for h in (state.cfg or {}).get("hosts", []) if h["name"] == host), None)
         if DEMO:
@@ -1243,6 +1281,7 @@ if MODE == "dashboard":
 
     @app.post("/api/widget-config")
     async def widget_config_save(request: Request):
+        require_elevated(auth_store, request, auth_enabled)
         try:
             body = await request.json()
         except ValueError:

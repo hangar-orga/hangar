@@ -11,6 +11,11 @@ services:
     pid: host                      # needed to read RAM per container (see host processes)
     security_opt: ["no-new-privileges:true"]   # Hangar drops root at start and can never get it back
     depends_on: [helper]
+    # Hardening: the container starts as root only to hand /data to the "hangar" user and then drops to it for good.
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID]
     env_file: .env
     environment:
       MODE: dashboard
@@ -45,8 +50,9 @@ services:
     environment:
       MODE: helper
       # What the helper allows at most. The buttons still need features.* and the host's "actions" in config.yml.
-      # Lock it down further with HANGAR_HELPER_ACTIONS= (nothing) or =containers in .env.
-      HELPER_ACTIONS: ${HANGAR_HELPER_ACTIONS-containers,power,updates}
+      # Default: containers only. Allow more explicitly in .env: HANGAR_HELPER_ACTIONS=containers,power,updates
+      # (power = reboot/shut down this host, updates = update containers). HANGAR_HELPER_ACTIONS= switches everything off.
+      HELPER_ACTIONS: ${HANGAR_HELPER_ACTIONS-containers}
     network_mode: none
     pid: host                      # only for reboot/shutdown (signal to systemd)
     read_only: true

@@ -120,6 +120,7 @@ class AuthStore:
     def __init__(self, path=AUTH_FILE):
         self.path = path
         self.lock = threading.Lock()
+        self.revoked = {}     # abgemeldete Sitzungs-Cookies (nur Speicher): beenden auch laufende Terminals
         self.data = {}
         self.load()
 
@@ -135,8 +136,15 @@ class AuthStore:
                 self.data[key] = gen()
                 changed = True
         self.data.setdefault("user", None)
+        if not self.data["user"] and not self.data.get("setup_token"):
+            self.data["setup_token"] = secrets.token_urlsafe(9)     # Besitznachweis fürs erste Konto
+            changed = True
+        if self.data["user"] and self.data.pop("setup_token", None):
+            changed = True
         if changed:
             self.save()
+        if not self.data["user"] and SETUP_TOKEN_REQUIRED:
+            log.warning("Erster Start: Setup-Code für das Admin-Konto: %s", self.data["setup_token"])
 
     def save(self):
         os.makedirs(os.path.dirname(self.path) or ".", exist_ok=True)
@@ -234,8 +242,14 @@ class AuthStore:
     def locked(self, token):
         return bool(self.user) and self.mode("app") != "off" and not self._read("lock", token)
 
+    def revoke(self, token):
+        if token:
+            now = time.time()
+            self.revoked = {t: u for t, u in self.revoked.items() if u > now}
+            self.revoked[token] = now + 31 * 86400
+
     def check_session(self, token):
-        if not token or not self.user or "." not in token:
+        if not token or not self.user or "." not in token or token in self.revoked:
             return False
         payload, sig = token.rsplit(".", 1)
         good = _b64(hmac.new(self.data["secret"].encode(), payload.encode(), hashlib.sha256).digest())
@@ -249,13 +263,15 @@ class AuthStore:
 
 
 # ---------------------------------------------------------------- Hilfen für Anfragen
+SETUP_TOKEN_REQUIRED = os.environ.get("SETUP_TOKEN_REQUIRED", "1") != "0"
+TRUSTED_PROXIES = {p.strip() for p in os.environ.get("TRUSTED_PROXIES", "").split(",") if p.strip()}
 _fails = {}  # Absender -> (Anzahl, gesperrt bis); "*" = alle zusammen
 
 
 def _client(request):
     ip = request.client.host if request.client else "?"
     try:  # hinter tailscale serve / Docker: echten Absender aus X-Forwarded-For nehmen
-        if ipaddress.ip_address(ip).is_private or ipaddress.ip_address(ip).is_loopback:
+        if ipaddress.ip_address(ip).is_loopback or ip in TRUSTED_PROXIES:   # nicht jeder LAN-Client darf den Absender setzen
             fwd = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
             return fwd or ip
     except ValueError:
@@ -276,6 +292,10 @@ LOCKOUTS = []  # Absender, die gerade gesperrt wurden (holt sich die Benachricht
 
 def _fail(request):
     ip = _client(request)
+    if len(_fails) > 2000:   # gefälschte Absender dürfen den Speicher nicht füllen
+        now = time.time()
+        for k in [k for k, (_, u) in _fails.items() if k != "*" and u < now]:
+            del _fails[k]
     for key, limit in ((ip, MAX_FAILS), ("*", GLOBAL_MAX_FAILS)):
         n, until = _fails.get(key, (0, 0))
         if until and until < time.time():
@@ -314,6 +334,7 @@ def _is_https(request):
 # ---------------------------------------------------------------- API
 class Creds(BaseModel):
     username: str = ""
+    setup_token: str = ""
     password: str = ""
     code: str = ""
 
@@ -422,6 +443,7 @@ def make_router(store: AuthStore, enabled):
         return {
             "enabled": enabled(),
             "setup_needed": enabled() and not u,
+            "setup_token_required": enabled() and not u and SETUP_TOKEN_REQUIRED,
             "logged_in": logged or not enabled(),
             "user": u["name"] if u and logged else None,
             "totp": bool(u and u.get("totp")) if logged else None,
@@ -442,11 +464,18 @@ def make_router(store: AuthStore, enabled):
         with store.lock:
             if store.user:
                 raise HTTPException(409, "Es gibt schon ein Konto.")
+            if SETUP_TOKEN_REQUIRED:
+                _check_lock(request)
+                if not hmac.compare_digest(body.setup_token.strip(), store.data.get("setup_token") or "-"):
+                    _fail(request)
+                    raise HTTPException(403, "Setup-Code falsch. Du findest ihn im Log: docker logs hangar | grep Setup-Code")
             if len(body.username.strip()) < 2 or len(body.password) < 10:
                 raise HTTPException(400, "Benutzername mind. 2 Zeichen, Passwort mind. 10 Zeichen.")
             store.data["user"] = {"name": body.username.strip(), "pw": hash_password(body.password),
                                   "totp": None, "totp_last": -1, "passkeys": [], "sv": 0}
             store.save()
+        store.data.pop("setup_token", None)
+        store.save()
         log.info("Konto %s angelegt", body.username.strip())
         return login_response(request, response, ["password"])
 
@@ -522,7 +551,8 @@ def make_router(store: AuthStore, enabled):
         return {"policy": store.policy(), "app_lock": store.mode("app")}
 
     @r.post("/logout")
-    def logout(response: Response):
+    def logout(request: Request, response: Response):
+        store.revoke(request.cookies.get(COOKIE))
         response.delete_cookie(COOKIE, path="/")
         response.delete_cookie(ELEV_COOKIE, path="/")
         response.delete_cookie(LOCK_COOKIE, path="/")
@@ -600,6 +630,7 @@ def make_router(store: AuthStore, enabled):
     @r.post("/widget-token")
     def new_widget_token(request: Request):
         need_unlocked(request)
+        require_elevated(store, request, enabled)
         with store.lock:
             store.data["widget_token"] = secrets.token_urlsafe(24)
             store.save()
