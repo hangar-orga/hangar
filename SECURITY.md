@@ -121,8 +121,20 @@ for the app lock, password plus code remains as a way back in. The widget token 
 - The first account needs the setup code printed in the container log (`docker logs hangar | grep Setup-Code`) and by
   `install.sh`; nobody who merely reaches the port first can become admin.
 - The agent token is only sent to an https agent whose certificate fingerprint you confirmed (or that is already
-  pinned). Adding or changing agents, SSH users and addresses needs a fresh sign-in.
+  pinned). Adding or changing agents, SSH users and addresses needs a fresh sign-in. So does switching on control
+  features or changing the SSH user in the setup assistant.
 - Terminal sessions end on sign-out, password change and "sign out everywhere".
+- Signing out stays in effect after a restart: revoked sessions are kept in `data/auth.json` (as SHA-256 hashes, not
+  the cookies themselves) until they would have expired anyway.
+
+## Requests from other pages
+
+The session cookie is `SameSite=Strict`, but that only keeps out other *sites*. Other services on the same IP (another
+port) or under the same domain (`jellyfin.example.com` next to `hangar.example.com`) count as the same site and would
+get the cookie sent along. Hangar therefore accepts state-changing requests (anything but `GET`/`HEAD`/`OPTIONS`) only
+from its own page: browsers that send `Sec-Fetch-Site` must say `same-origin`, older ones must send an `Origin` that
+matches the `Host`. Everything else is refused with 403. Clients that are not browsers (scripts, widgets) send neither
+header and still need a valid cookie or token.
 
 ## Agent updates push code
 
@@ -132,6 +144,8 @@ certificate), which stores it in `/data/app-update` and restarts into it. That m
 off by default, needs a fresh sign-in in the dashboard, and the agent refuses anything that is not signed by the
 dashboard it trusts: the dashboard signs each package with its own Ed25519 key (`data/update-signing.key`), the agent
 pins the public key at the first accepted update (or up front with `UPDATE_PUBKEY` in `.env`), so the agent token alone
-no longer lets anyone push code. The agent also refuses anything that is not a plain `app/` tree
+no longer lets anyone push code. Agents installed from the setup assistant get `UPDATE_PUBKEY` from the start. For
+agents set up by hand, add it yourself (see the README), otherwise whoever sends the first update decides which key
+is trusted. The agent also refuses anything that is not a plain `app/` tree
 with a newer version, falls back to the image if the new code does not import, and never updates the helper.
 

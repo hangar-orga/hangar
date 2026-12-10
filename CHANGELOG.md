@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.2.20-alpha – security fixes from an outside review
+
+- **Fixed:** state-changing requests are only accepted from Hangar's own page (`Sec-Fetch-Site` / `Origin`). Before,
+  another service on the same IP or domain could make your browser restart or stop containers (same-site CSRF;
+  `SameSite=Strict` does not cover other ports or sibling subdomains)
+- **Fixed:** the setup assistant (`/api/setup/local`) switched on control features and changed the SSH user with a
+  plain session; it now needs a fresh sign-in like *Settings → Features*
+- **Fixed:** agents installed from the assistant get `UPDATE_PUBKEY` in their `.env`, so the first code update can
+  no longer pin a foreign signing key. Agents set up by hand: add `UPDATE_PUBKEY` yourself (README, *Real setup
+  (by hand)*, shows how to print the key)
+- **Fixed:** signing out stays in effect after a restart (revoked sessions are kept as hashes in `auth.json`)
+- Tests: `tests/test_same_origin.py`, `tests/test_hardening_pentest.py`
+
 ## 0.2.19-alpha – one token per agent
 
 - **Changed:** every agent now gets its own token, derived (HMAC-SHA256) from the dashboard's `AGENT_TOKEN` and the agent's

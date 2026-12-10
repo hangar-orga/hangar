@@ -60,6 +60,12 @@ def _signing_key():
         return key
 
 
+def public_key():
+    """Öffentlicher Schlüssel dieses Dashboards (Base64), für UPDATE_PUBKEY in der .env neuer Agents."""
+    from cryptography.hazmat.primitives import serialization
+    return _b64(_signing_key().public_key().public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw))
+
+
 def sign(data):
     """(öffentlicher Schlüssel, Signatur) als Base64."""
     from cryptography.hazmat.primitives import serialization

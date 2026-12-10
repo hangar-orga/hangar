@@ -51,8 +51,12 @@ jobs = {}       # Gerätename -> Stand der Agent-Installation (nur im Speicher)
 def bundle(token, actions, install_id, lang, tls):
     if not token or any(c in token for c in "\r\n"):
         raise RuntimeError("In der .env dieses Hangar fehlt AGENT_TOKEN.")
+    from . import selfupdate
+    # UPDATE_PUBKEY: Der Agent nimmt Code-Updates von Anfang an nur von diesem Dashboard an (sonst würde er sich den
+    # Schlüssel des ersten Pakets merken, und wer das Agent-Token hat, könnte als Erster einen eigenen unterschieben).
     env = (f"# Written by your Hangar dashboard\nAGENT_TOKEN={token}\nAGENT_ACTIONS={','.join(actions)}\n"
-           f"AGENT_INSTALL_ID={install_id}\nHANGAR_LANG={'de' if lang == 'de' else 'en'}\n").encode()
+           f"AGENT_INSTALL_ID={install_id}\nHANGAR_LANG={'de' if lang == 'de' else 'en'}\n"
+           f"UPDATE_PUBKEY={selfupdate.public_key()}\n").encode()
 
     def clean(info):
         info.uid = info.gid = 0

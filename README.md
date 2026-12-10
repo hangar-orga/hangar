@@ -209,7 +209,13 @@ docker compose up -d --build      # then open http://<host>:8080
    docker compose up -d --build
    ```
 2. **Every other host.** The assistant can do this for you (see above). By hand: copy the folder there with the same
-   `.env`, then run:
+   `.env`. Add the dashboard's update key to that `.env` first, so the agent only accepts code updates from your
+   dashboard (print it on the dashboard host with
+   `docker exec -u hangar hangar python -c "from app import selfupdate; print(selfupdate.public_key())"`):
+   ```bash
+   UPDATE_PUBKEY=<the printed key>
+   ```
+   Then run:
    ```bash
    docker compose -f docker-compose.agent.yml up -d --build
    ```

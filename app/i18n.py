@@ -10,6 +10,7 @@ _RULES = [
     (r"Zu viele Fehlversuche\. Bitte in (\d+) s erneut versuchen\.", "Too many failed attempts. Try again in {0} s."),
     (r"Bitte zur Bestätigung erneut anmelden\.", "Please sign in again to confirm."),
     (r"nicht angemeldet", "not signed in"),
+    (r"Anfrage von einer fremden Seite abgelehnt\.", "Request from another site refused."),
     (r"Die App ist gesperrt\.", "The app is locked."),
     (r"Damit lässt sich die App laut deinen Regeln nicht entsperren\.", "Your rules do not allow unlocking the app with this."),
     (r"Bitte Passwort oder Code eingeben\.", "Please enter password or code."),
