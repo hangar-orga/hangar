@@ -1256,6 +1256,13 @@ def make_router(state, auth_store, auth_enabled, agent_token_fn):
             port = check_port(body.ssh_port)
         except ValueError as e:
             raise bad(e)
+        # Steuerfunktionen einschalten oder den SSH-Benutzer ändern ist dasselbe wie unter Einstellungen → Funktionen:
+        # das braucht eine frische Anmeldung, eine Sitzung allein reicht nicht.
+        cur = load()
+        cur_feats = cur.get("features") or {}
+        cur_user = ((cur.get("local") or {}).get("ssh") or {}).get("user")
+        if any(v and not cur_feats.get(k) for k, v in feats.items()) or (user and user != cur_user):
+            require_elevated(auth_store, request, auth_enabled)
         check = None
         if user:
             target = {"host": "127.0.0.1", "port": port, "user": user}

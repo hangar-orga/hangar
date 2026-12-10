@@ -125,10 +125,24 @@ bleibt für die App-Sperre Passwort mit Code als Rückweg. Das Widget-Token ist 
 - Das erste Konto braucht den Setup-Code aus dem Container-Log (`docker logs hangar | grep Setup-Code`) und aus
   `install.sh`. Wer nur zuerst den Port erreicht, wird nicht Admin.
 - Das Agent-Token geht nur an einen https-Agent, dessen Zertifikat-Fingerabdruck du bestätigt hast (oder der schon
-  gemerkt ist). Agents, SSH-Benutzer und Adressen anlegen oder ändern braucht frische Anmeldung.
+  gemerkt ist). Agents, SSH-Benutzer und Adressen anlegen oder ändern braucht frische Anmeldung. Das gilt auch, wenn
+  du im Einrichtungsassistenten Steuerfunktionen einschaltest oder den SSH-Benutzer änderst.
 - Terminal-Sitzungen enden bei Abmelden, Passwortwechsel und „überall abmelden“.
+- Abmelden gilt auch nach einem Neustart: Abgemeldete Sitzungen stehen in `data/auth.json` (als SHA-256-Hash, nicht
+  das Cookie selbst), bis sie ohnehin abgelaufen wären.
 - Agent-Updates sind vom Dashboard mit Ed25519 signiert; der Agent merkt sich den Schlüssel beim ersten angenommenen
   Update (oder vorab per `UPDATE_PUBKEY` in der `.env`). Das Agent-Token allein reicht nicht mehr, um Code einzuschleusen.
+  Agents aus dem Einrichtungsassistenten bekommen `UPDATE_PUBKEY` von Anfang an. Bei Agents, die du von Hand
+  einrichtest, trägst du es selbst ein (siehe README). Sonst bestimmt das erste Update, welchem Schlüssel vertraut wird.
+
+## Anfragen von anderen Seiten
+
+Das Sitzungs-Cookie ist `SameSite=Strict`, das hält aber nur fremde *Sites* fern. Andere Dienste auf derselben IP
+(anderer Port) oder unter derselben Domain (`jellyfin.example.de` neben `hangar.example.de`) zählen als dieselbe Site
+und bekämen das Cookie mitgeschickt. Hangar nimmt ändernde Anfragen (alles außer `GET`/`HEAD`/`OPTIONS`) deshalb nur
+von der eigenen Seite an: Browser, die `Sec-Fetch-Site` senden, müssen `same-origin` melden, ältere müssen einen
+`Origin` senden, der zum `Host` passt. Alles andere wird mit 403 abgewiesen. Programme, die keine Browser sind
+(Skripte, Widgets), senden keinen dieser Header und brauchen weiterhin ein gültiges Cookie oder Token.
 
 ## Agent-Updates schicken Code
 

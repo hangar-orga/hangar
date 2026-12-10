@@ -755,6 +755,27 @@ if MODE == "dashboard":
         return JSONResponse({"detail": i18n.tr("nicht angemeldet", i18n.wants_en(request.headers)),
                              "setup_needed": not auth_store.user}, status_code=401)
 
+    SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+
+    @app.middleware("http")
+    async def same_origin_only(request: Request, call_next):
+        # SameSite=Strict schützt nur vor fremden *Sites*. Andere Dienste auf derselben IP (anderer Port) oder unter
+        # derselben Domain (jellyfin.example.de neben hangar.example.de) zählen als "same-site" und bekämen die Cookies
+        # mitgeschickt. Ändernde Anfragen deshalb nur von der eigenen Seite (Origin) annehmen.
+        if request.method not in SAFE_METHODS:
+            site = request.headers.get("sec-fetch-site")
+            origin = request.headers.get("origin")
+            if site is not None:
+                bad = site not in ("same-origin", "none")
+            elif origin:  # ältere Browser ohne Sec-Fetch-Site: Origin mit Host vergleichen (wie beim Terminal-WebSocket)
+                bad = origin.split("://", 1)[-1].rstrip("/") != request.headers.get("host", "")
+            else:
+                bad = False  # kein Browser (curl, Skripte): Cookie wird ohnehin verlangt
+            if bad:
+                return JSONResponse({"detail": i18n.tr("Anfrage von einer fremden Seite abgelehnt.",
+                                                       i18n.wants_en(request.headers))}, status_code=403)
+        return await call_next(request)
+
     @app.middleware("http")
     async def security_headers(request: Request, call_next):
         response = await call_next(request)

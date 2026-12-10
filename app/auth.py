@@ -56,6 +56,10 @@ def _unb64(s):
     return base64.urlsafe_b64decode(s + "=" * (-len(s) % 4))
 
 
+def _token_hash(token):
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
 # ---------------------------------------------------------------- Passwort
 PBKDF2_ROUNDS = 600_000
 
@@ -120,9 +124,10 @@ class AuthStore:
     def __init__(self, path=AUTH_FILE):
         self.path = path
         self.lock = threading.Lock()
-        self.revoked = {}     # abgemeldete Sitzungs-Cookies (nur Speicher): beenden auch laufende Terminals
+        self.revoked = {}     # abgemeldete Sitzungs-Cookies (SHA-256 -> Ablauf), auch in auth.json: gilt nach Neustart weiter
         self.data = {}
         self.load()
+        self.revoked = {h: u for h, u in (self.data.get("revoked") or {}).items() if u > time.time()}
 
     def load(self):
         try:
@@ -243,13 +248,16 @@ class AuthStore:
         return bool(self.user) and self.mode("app") != "off" and not self._read("lock", token)
 
     def revoke(self, token):
-        if token:
+        if token and self.check_session(token):   # nur echte Sitzungen merken (sonst füllt jeder die Datei)
             now = time.time()
-            self.revoked = {t: u for t, u in self.revoked.items() if u > now}
-            self.revoked[token] = now + 31 * 86400
+            with self.lock:
+                self.revoked = {t: u for t, u in self.revoked.items() if u > now}
+                self.revoked[_token_hash(token)] = now + 31 * 86400
+                self.data["revoked"] = self.revoked
+                self.save()
 
     def check_session(self, token):
-        if not token or not self.user or "." not in token or token in self.revoked:
+        if not token or not self.user or "." not in token or _token_hash(token) in self.revoked:
             return False
         payload, sig = token.rsplit(".", 1)
         good = _b64(hmac.new(self.data["secret"].encode(), payload.encode(), hashlib.sha256).digest())
