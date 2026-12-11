@@ -8,7 +8,7 @@ import time
 import httpx
 import psutil
 
-from . import webports
+from . import notify, webports
 
 HOST_PROC = "/host/proc" if os.path.isdir("/host/proc") else "/proc"
 HOST_SYS = "/host/sys" if os.path.isdir("/host/sys") else "/sys"
@@ -455,6 +455,7 @@ def collect():
         "disks": dl,
         "temp": _temperature(),
         "undervoltage": _undervoltage(),
+        "icmp_in": notify.icmp_echos(HOST_PROC),   # wie oft der Host seit dem Start angepingt wurde
         "uptime": int(time.time() - psutil.boot_time()),
         "net_rx": rx,
         "net_tx": tx,

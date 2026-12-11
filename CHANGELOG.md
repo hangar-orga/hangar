@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.2.21-alpha – notifications you can set up in the dashboard
+
+> **Not security-tested yet.** The notification editor, the ping monitor and the incoming-ping counter are new code
+> that only got the author's own review and tests. An independent security review is still to come and will be done
+> as soon as possible. Until then treat these features as untested against attackers (see `SECURITY.md`,
+> *Notifications*), and switch off what you do not use.
+
+- **New:** *Settings → Notifications* is now a full editor. Channels: **ntfy, Pushover, email (SMTP) and webhook**, any
+  mix at once, each with its own *send test* button and an optional "important messages only" level. Secrets (tokens,
+  passwords, topics) are stored in `data/setup.json` and are never sent back to the browser.
+- **New:** every alert rule can be switched off, and the limits are editable: storage %, RAM/CPU % and duration,
+  device / Proxmox CPU / disk temperature, SSD wear, "back to normal" messages, reboots, SMART self-tests, locked
+  sign-ins. Also the delay before a problem is reported, the language and a list of exceptions
+- **New:** *ping monitoring*: ping any host or IP (router, switch, 1.1.1.1 …) at your own interval, alert after N failed
+  pings and when it answers again, optional latency limit. Real ICMP without root (falls back to a TCP check where the
+  kernel does not allow it)
+- **New:** *incoming pings* (off by default): an agent reports how often its machine was pinged during the last minute
+  (counter `InEchos` from `/proc/net/snmp`); you set the limit and a pause between messages. The kernel does not say who
+  pinged. Needs the updated agent on remote machines
+- Settings saved in the dashboard override `config.yml` key by key; everything in `config.yml` keeps working
+- Saving needs a fresh sign-in, like the other settings that can redirect messages
+- Own review before release: malformed input answers 400 instead of crashing; an unreachable ping target can no longer hold up the polling round (pings run in the background)
+- Tests: `tests/test_notify.py`
+
 ## 0.2.20-alpha – security fixes from an outside review
 
 - **Fixed:** state-changing requests are only accepted from Hangar's own page (`Sec-Fetch-Site` / `Origin`). Before,

@@ -20,6 +20,8 @@ features:
 
 # Push notifications when something breaks (and when it is fine again). Optional.
 # alerts:
+#   pushover_token: "app-token"   # optional: Pushover (token of your application + your user key)
+#   pushover_user: "user-key"
 #   ntfy: https://ntfy.sh/pick-a-long-secret-topic   # subscribe to the same topic in the ntfy app
 #   webhook: https://example.com/hook                # optional JSON POST (Discord, Gotify, Home Assistant ...)
 #   lang: en                                         # de | en

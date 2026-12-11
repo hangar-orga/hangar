@@ -38,7 +38,7 @@ import httpx
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
-from . import alerts, hoststats, onboard, power, terminal, tlspin
+from . import alerts, hoststats, notify, onboard, power, terminal, tlspin
 from .auth import require_elevated
 
 log = logging.getLogger("hangar.setup")
@@ -54,6 +54,7 @@ LOCAL_ACTIONS = ("containers", "power", "updates")
 MODULES = ("container_actions", "wol", "power_actions", "terminal", "updates", "sensors", "smart", "energy", "network", "services")
 
 _lock = threading.Lock()
+_ALERTS_BASE = {}      # alerts aus config.yml bzw. dem Assistenten, vor den Dashboard-Einstellungen
 
 
 # ---------------------------------------------------------------- Speicher
@@ -1054,8 +1055,10 @@ def merge_config(cfg):
             devices.append(item)
     cfg["hosts"] = hosts
     cfg["devices"] = devices
-    if not cfg.get("alerts") and (s.get("alerts") or {}).get("ntfy"):
-        cfg["alerts"] = {"lang": "de", **s["alerts"]}
+    base = cfg.get("alerts") or ({"lang": "de", **s["alerts"]} if (s.get("alerts") or {}).get("ntfy") else {})
+    global _ALERTS_BASE
+    _ALERTS_BASE = base                                   # config.yml / Assistent; die Einstellungen im Dashboard kommen obendrauf
+    cfg["alerts"] = notify.effective(base, s.get("notify"))
     cfg.setdefault("title", "Hangar")
     return cfg
 
@@ -1111,6 +1114,10 @@ class AlertsReq(BaseModel):
     lang: str = "de"
 
 
+class NotifyTestReq(BaseModel):
+    channel: str
+
+
 class DoneReq(BaseModel):
     completed: bool = True
 
@@ -1153,7 +1160,7 @@ def make_router(state, auth_store, auth_enabled, agent_token_fn):
             "config_hosts": [{"name": h["name"], "machine": f"host:{h['name']}", "agent": bool(h.get("agent")),
                               "ssh": bool((h.get("ssh") or {}).get("user")), "check": (s.get("checks") or {}).get(f"host:{h['name']}")}
                              for h in cfg.get("hosts", []) if not h.get("managed") and not h.get("local")],
-            "alerts": {"locked": meta.get("alerts_locked", False), "configured": bool(al.get("ntfy") or al.get("webhook")),
+            "alerts": {"locked": meta.get("alerts_locked", False), "configured": notify.configured(al),
                        "server": server or "https://ntfy.sh", "topic": topic, "lang": sa.get("lang", "de")},
             "pubkey": terminal.public_key(),
             "tls_pins": tlspin.listing(),
@@ -1461,6 +1468,35 @@ def make_router(state, auth_store, auth_enabled, agent_token_fn):
         poke()
         return {"ok": True, "ntfy": url}
 
+    @r.get("/notify")
+    def get_notify():
+        out = notify.public(load().get("notify"), _ALERTS_BASE)
+        out["live"] = {p["name"]: p for p in (state.snapshot or {}).get("pings") or []}
+        return out
+
+    @r.post("/notify")
+    async def save_notify(request: Request):
+        require_elevated(auth_store, request, auth_enabled)   # sonst könnte jeder mit Lesezugriff Meldungen umleiten
+        try:
+            new = notify.validate(await request.json(), load().get("notify"))
+        except ValueError as e:
+            raise bad(e)
+        update(lambda d: d.__setitem__("notify", new))
+        poke()
+        return notify.public(new, _ALERTS_BASE)
+
+    @r.post("/notify/test")
+    async def test_notify(body: NotifyTestReq):
+        cfg = (state.cfg or {}).get("alerts") or {}
+        if body.channel not in notify.CHANNELS or not notify.channel_ready(cfg, body.channel):
+            raise HTTPException(400, "Dieser Kanal ist nicht eingerichtet oder nicht eingeschaltet. Erst speichern, dann testen.")
+        lang = alerts.TXT.get(cfg.get("lang"), alerts.TXT["de"])
+        res = await notify.deliver(cfg, "Test", lang["test"], "tada", only=body.channel)
+        err = res.get(body.channel)
+        if err:
+            raise HTTPException(502, f"Senden fehlgeschlagen: {err}")
+        return {"ok": True}
+
     @r.post("/alerts/test")
     async def test_alerts(body: AlertsReq):
         if body.topic.strip():
@@ -1470,7 +1506,7 @@ def make_router(state, auth_store, auth_enabled, agent_token_fn):
                 raise bad(e)
         else:
             cfg = (state.cfg or {}).get("alerts") or {}
-            if not (cfg.get("ntfy") or cfg.get("webhook")):
+            if not notify.configured(cfg):
                 raise HTTPException(400, "Bitte zuerst ein Thema eingeben.")
         if not await alerts.test(cfg):
             raise HTTPException(502, "Senden fehlgeschlagen: kein Kanal hat die Nachricht angenommen.")

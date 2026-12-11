@@ -24,7 +24,7 @@ from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from fastapi.staticfiles import StaticFiles
 
-from . import alerts, autoservices, auth, demo, hoststats, i18n, netinfo, power, selfupdate, sensors, setup, speedtest, terminal, tlspin, updates, version, widgetcfg
+from . import alerts, autoservices, auth, demo, hoststats, i18n, netinfo, notify, power, selfupdate, sensors, setup, speedtest, terminal, tlspin, updates, version, widgetcfg
 from .auth import COOKIE, ELEV_COOKIE, LOCK_COOKIE, AuthStore, make_router, require_elevated, set_cookie
 from .historydb import HistoryDB
 
@@ -278,6 +278,8 @@ class State:
         self.pve_perms = None
         self.perm_checked = 0
         self.alerter = alerts.Alerter()
+        self.pings = notify.PingMonitor()
+        self._ping_task = None
         self.snapshot = {"hosts": [], "proxmox": None, "services": [], "errors": [], "updated": 0}
         self.history = {}
         self.db = None
@@ -455,6 +457,11 @@ class State:
                 self.cfg = load_config()  # jedes Mal neu: Config-Änderungen ohne Neustart
                 await self.poll_once()
                 try:
+                    targets = (self.cfg.get("alerts") or {}).get("ping_targets") or []
+                    if not DEMO and (self._ping_task is None or self._ping_task.done()):
+                        # im Hintergrund: ein Ziel, das nicht antwortet, darf die Abfrage und die Alarme nie aufhalten
+                        self._ping_task = asyncio.create_task(self.pings.update(targets))
+                    self.snapshot["pings"] = self.pings.snapshot(targets)
                     events, auth.LOCKOUTS[:] = list(auth.LOCKOUTS), []
                     await self.alerter.check(self.snapshot, self.cfg.get("alerts"), events)
                 except Exception as e:  # noqa: BLE001  Benachrichtigungen dürfen den Abruf nie stören
@@ -1184,8 +1191,8 @@ if MODE == "dashboard":
     @app.post("/api/alerts/test")
     async def alerts_test():
         cfg = state.cfg.get("alerts") or {}
-        if not (cfg.get("ntfy") or cfg.get("webhook")):
-            raise HTTPException(400, "Benachrichtigungen sind nicht eingerichtet (alerts: in config.yml).")
+        if not notify.configured(cfg):
+            raise HTTPException(400, "Benachrichtigungen sind nicht eingerichtet (Einstellungen > Benachrichtigungen).")
         if not await alerts.test(cfg):
             raise HTTPException(502, "Senden fehlgeschlagen: kein Kanal hat die Nachricht angenommen.")
         return {"ok": True}

@@ -309,17 +309,23 @@ nachgebauten Chip getestet, noch nicht auf echter Hardware. **Beobachte nach Än
 
 ### Benachrichtigungen
 
-1. Installiere die ntfy-App.
-2. Abonniere ein langes, zufälliges Thema.
-3. Trage das Thema in `config.yml` ein:
+> **Neu in 0.2.21 und noch nicht auf Sicherheit getestet.** Bisher nur vom Autor selbst geprüft; eine unabhängige
+> Prüfung folgt so schnell wie möglich. Siehe [SECURITY.de.md](SECURITY.de.md).
+
+Alles stellst du im Dashboard unter **Einstellungen → Benachrichtigungen** ein:
+
+- **Kanäle:** ntfy, Pushover, E-Mail (SMTP) und Webhook, beliebig gemischt, jeder mit eigenem *Test senden*.
+- **Regeln:** jede Art von Alarm ein- oder ausschalten und die Grenzwerte setzen (Speicher, RAM, CPU, Temperaturen, SSD-Verschleiß, Verzögerung …).
+- **Ping-Überwachung:** Router, Switches oder das Internet pingen und Bescheid bekommen, wenn eins nicht mehr antwortet.
+- **Eingehende Pings** (standardmäßig aus): Bescheid bekommen, wenn einer deiner Rechner angepingt wird.
+
+Speichern braucht eine frische Anmeldung. Was im Dashboard gespeichert ist, überschreibt `config.yml`; der alte Weg geht weiter:
 
 ```yaml
 alerts:
   ntfy: https://ntfy.sh/dein-langes-geheimes-thema
   lang: de
 ```
-
-Unter **Einstellungen → Benachrichtigungen → Test senden** prüfst du, ob es klappt.
 
 ### iPhone
 
