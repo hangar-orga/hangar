@@ -58,7 +58,7 @@ def test_app_files_are_always_revalidated(c):
     page = c.get("/")
     assert page.headers["cache-control"] == "no-cache"
     urls = re.findall(r'(?:src|href)="(/static/[^"]+\.(?:js|css)[^"]*)"', page.text)
-    assert len(urls) == 4
+    assert len(urls) == 5
     for url in urls:
         r = c.get(url)
         assert r.status_code == 200 and r.headers["cache-control"] == "no-cache"

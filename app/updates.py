@@ -14,7 +14,7 @@ import time
 
 import httpx
 
-from . import alerts, hoststats, selfupdate, setup, tlspin, version
+from . import alerts, hoststats, notify, selfupdate, setup, tlspin, version
 
 log = logging.getLogger("hangar.updates")
 
@@ -200,7 +200,7 @@ async def scheduler(get_cfg, get_snapshot, token, demo):
 
 async def _notify(cfg, entries):
     ac = (cfg or {}).get("alerts") or {}
-    if not entries or not (ac.get("ntfy") or ac.get("webhook")):
+    if not entries or not notify.configured(ac):
         return
     done = [e for e in entries if e["result"] == "updated"]
     bad = [e for e in entries if e["result"] == "failed"]

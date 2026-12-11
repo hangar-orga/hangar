@@ -311,17 +311,23 @@ hardware. **Watch your temperatures** after changing anything.
 
 ### Notifications
 
-1. Install the ntfy app.
-2. Subscribe to a long, random topic.
-3. Add the topic to `config.yml`:
+> **New in 0.2.21 and not security-tested yet.** Only the author's own review so far; an independent review follows
+> as soon as possible. See [SECURITY.md](SECURITY.md#notifications-new-not-yet-security-tested).
+
+Everything is set up in the dashboard under **Settings → Notifications**:
+
+- **Channels:** ntfy, Pushover, email (SMTP) and webhook, any mix, each with its own *Send test*.
+- **Rules:** switch every kind of alert on or off and set the limits (storage, RAM, CPU, temperatures, SSD wear, delay …).
+- **Ping monitoring:** ping routers, switches or the internet and get told when one stops answering.
+- **Incoming pings** (off by default): get told when one of your machines is being pinged.
+
+Saving needs a fresh sign-in. Values saved in the dashboard override `config.yml`; the old way still works:
 
 ```yaml
 alerts:
   ntfy: https://ntfy.sh/your-long-secret-topic
   lang: en
 ```
-
-**Settings → Notifications → Send test** checks that it works.
 
 ### iPhone
 

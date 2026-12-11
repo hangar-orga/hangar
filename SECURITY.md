@@ -86,6 +86,27 @@ browser. Disconnecting removes it from Hangar; delete the token in Proxmox yours
 - Use HTTPS for the dashboard itself (`tailscale serve --bg <port>` gives you a real certificate), especially when
   you sign in from the LAN.
 
+## Notifications (new, not yet security-tested)
+
+The notification editor (0.2.21) has only had the author's own review and tests. **An independent security review is
+still outstanding and will be done as soon as possible.** What the feature can do, so you can judge the risk:
+
+- Whoever can save notification settings (needs a fresh sign-in) makes Hangar send HTTP requests to **any address**
+  (ntfy, webhook), connect to **any SMTP server** and **ping or TCP-connect to any host** from the machine Hangar
+  runs on. That is a way to reach things inside your network, so protect the sign-in like the rest of the admin features.
+- Error messages of a failed test (for example "connection refused") are shown in the dashboard; they can reveal
+  whether an address is reachable.
+- Tokens, SMTP passwords and topics are stored **in plain text** in `data/setup.json` (file mode 0600, like the SSH
+  key). The browser never gets them back, only "set: yes/no" and, for tokens, the last 4 characters.
+- *Send test* works with a plain session (it can only send a fixed test message to channels that are already saved).
+  It is not rate-limited.
+- Pings use an unprivileged ICMP socket (no root, no extra capability), falling back to TCP connects.
+- Incoming-ping detection only reads a counter from `/proc/net/snmp`. It does not capture packets.
+- Not covered by tests against attackers yet: abuse via redirects or slow servers on the webhook/ntfy addresses and
+  the SMTP dialogue with hostile servers.
+
+If you do not need these features, do not enter any channels or ping targets.
+
 ## Known limits, honestly
 
 - **Hangar is a valuable target.** Whoever takes over the dashboard gets its SSH terminal key (`data/ssh`). It

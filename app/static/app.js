@@ -1946,23 +1946,6 @@ async function afterLogin() {
 }
 
 // Einstellungen: Bereich Sicherheit
-// Benachrichtigungen (ntfy / Webhook) – eingerichtet in config.yml, hier Status, Test und Verlauf
-async function renderAlerts() {
-  const el = $("alerts-set"); if (!el) return;
-  const a = await api("/api/alerts").catch(() => null);
-  if (!a) { el.innerHTML = ""; return; }
-  const on = a.ntfy || a.webhook;
-  const chans = [a.ntfy && "ntfy", a.webhook && "Webhook"].filter(Boolean).join(" + ");
-  const tm = (ts) => new Date(ts * 1000).toLocaleString(locale(), { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-  el.innerHTML = `<h3>${t("alerts")}</h3>
-    ${on ? `<div class="set-row"><span>${icon("bell")} ${esc(t("alertsOn", { ch: chans }))}</span>
-        <span class="btns"><button type="button" class="btn small" data-act="alert-test">${t("alertsTest")}</button></span></div>
-      <p class="muted small">${esc(t("alertsRules", { disk: a.disk_percent, temp: a.temp_c, ram: a.ram_percent, ramMin: a.ram_minutes, cpu: a.cpu_percent, cpuMin: a.cpu_minutes, delay: a.delay_seconds }))}</p>
-      ${a.log.length ? `<ul class="alert-log">${a.log.map((x) => `<li class="${x.kind}"><span class="a-dot" style="background:var(${x.kind === "problem" ? "--critical" : "--good"})"></span>
-        <span>${esc(x.msg)}</span><time>${tm(x.t)}</time></li>`).join("")}</ul>` : `<p class="muted small">${t("alertsNone")}</p>`}`
-    : `<p class="muted small">${t("alertsOff")}</p><pre class="snippet">alerts:\n  ntfy: https://ntfy.sh/${t("alertsTopic")}\n  lang: ${lang}</pre>`}`;
-}
-
 function policyForm(s) {
   const p = s.policy;
   const usable = (m) => !(m === "passkey" && !s.passkeys.length) && !(m === "totp" && !s.totp);
@@ -2076,10 +2059,6 @@ document.addEventListener("click", async (e) => {
   try {
     if (act === "logout" || act === "logout-all") {
       await api(`/api/auth/${act}`, {}); $("settings").close(); last = null; await loadAuthState(); showAuth(false);
-    }
-    if (act === "alert-test") {
-      b.classList.add("busy"); b.disabled = true;
-      try { await api("/api/alerts/test", {}); toast(t("alertsSent")); } finally { b.classList.remove("busy"); b.disabled = false; }
     }
     if (act === "pk-del") { await elevated(() => api(`/api/auth/passkey/${encodeURIComponent(b.dataset.id)}`, undefined, "DELETE")); renderSecurity(); }
     if (act === "wt-show") { const i = $("wt"); i.type = i.type === "password" ? "text" : "password"; }

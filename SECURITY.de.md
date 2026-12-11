@@ -89,6 +89,29 @@ Browser. „Trennen“ entfernt es aus Hangar; das Token in Proxmox löschst du 
 - Nutze HTTPS für das Dashboard selbst, vor allem bei Anmeldung aus dem Heimnetz. `tailscale serve --bg <Port>`
   liefert ein echtes Zertifikat.
 
+## Benachrichtigungen (neu, noch nicht auf Sicherheit getestet)
+
+Der Benachrichtigungs-Editor (0.2.21) wurde bisher nur vom Autor selbst geprüft und getestet. **Eine unabhängige
+Sicherheitsprüfung steht noch aus und wird so schnell wie möglich nachgeholt.** Was die Funktion kann, damit du das
+Risiko einschätzen kannst:
+
+- Wer die Benachrichtigungs-Einstellungen speichern kann (frische Anmeldung nötig), lässt Hangar HTTP-Anfragen an
+  **beliebige Adressen** schicken (ntfy, Webhook), sich mit **beliebigen SMTP-Servern** verbinden und **beliebige
+  Rechner anpingen oder per TCP ansprechen**, und zwar von dem Rechner aus, auf dem Hangar läuft. Damit lässt sich
+  Erreichbares im eigenen Netz abtasten. Schütze die Anmeldung wie die übrigen Admin-Funktionen.
+- Fehlertexte eines fehlgeschlagenen Tests (z. B. „Verbindung abgelehnt“) erscheinen im Dashboard und können
+  verraten, ob eine Adresse erreichbar ist.
+- Tokens, SMTP-Passwörter und Themen liegen **im Klartext** in `data/setup.json` (Dateirechte 0600, wie der
+  SSH-Schlüssel). Der Browser bekommt sie nie zurück, nur „gesetzt: ja/nein“ und bei Tokens die letzten 4 Zeichen.
+- *Test senden* geht mit einer normalen Sitzung (es schickt nur eine feste Testnachricht an schon gespeicherte
+  Kanäle) und hat keine Begrenzung der Häufigkeit.
+- Pings laufen über einen unprivilegierten ICMP-Socket (kein root, keine zusätzliche Berechtigung), mit TCP als Rückfall.
+- Die Erkennung eingehender Pings liest nur einen Zähler aus `/proc/net/snmp`. Es werden keine Pakete mitgeschnitten.
+- Noch nicht gegen Angriffe getestet: Missbrauch über Weiterleitungen oder sehr langsame Server bei Webhook/ntfy
+  und der SMTP-Dialog mit feindlichen Servern.
+
+Brauchst du die Funktionen nicht, trage keine Kanäle und keine Ping-Ziele ein.
+
 ## Grenzen, ehrlich gesagt
 
 - **Hangar ist ein lohnendes Ziel.** Wer das Dashboard übernimmt, bekommt seinen SSH-Terminal-Schlüssel
