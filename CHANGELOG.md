@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.23-alpha – clearer "resolved" notifications
+
+- **Fixed:** the "resolved" notification repeated the original problem text after "Back to normal", e.g. "Back to normal:
+  VM x is no longer running", which read like a contradiction. It now says "Back to normal (was: VM x is no longer
+  running)" (German: "Wieder in Ordnung (vorher: …)").
+
 ## 0.2.22-alpha – security test and fixes
 
 We attacked Hangar ourselves in an isolated lab: a dashboard VM, an agent VM and an attacker VM on a separate network

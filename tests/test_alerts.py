@@ -54,7 +54,7 @@ def test_alert_once_after_delay_then_resolve(rig):
     poll(up)
     assert len(sent) == 1                  # has to stay fine for the delay too
     poll(up)
-    assert sent[-1] == ("Resolved", "Back to normal: pi is offline")
+    assert sent[-1] == ("Resolved", "Back to normal (was: pi is offline)")
 
 
 def test_ram_must_stay_high_and_is_not_resolved_while_offline(rig):
