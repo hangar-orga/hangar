@@ -1,5 +1,44 @@
 # Changelog
 
+## 0.2.22-alpha – security test and fixes
+
+We attacked Hangar ourselves in an isolated lab: a dashboard VM, an agent VM and an attacker VM on a separate network
+with no route to any real machine. The findings below are fixed in this release. What was tested, and with what result,
+is in [SECURITY.md](SECURITY.md#security-test-0222).
+
+- **Fixed (high on a hostile LAN):** the dashboard only spoke HTTP, so a sign-in on the LAN could be read: the password
+  and the session cookie. Set `HANGAR_TLS=1` to serve HTTPS (self-signed certificate in `data/tls`; cookies get the
+  `Secure` flag). Hangar also writes a warning to the log while it runs over plain HTTP. Behind a reverse proxy with a
+  real certificate, keep your setup.
+- **Fixed (medium):** the helper's Unix socket was writable by every process in a container that shares the volume.
+  It is now `0770` and belongs to the dashboard's group. The helper gets the `SETGID` capability for this; both compose
+  files are updated.
+- **New (medium, optional):** an allowlist for the helper. Set `HANGAR_HELPER_CONTAINERS` (dashboard) or
+  `AGENT_CONTAINERS` (agent) to a comma list, and only those containers can be started, stopped or updated. Empty keeps
+  the old behaviour (every container except protected ones).
+- **Fixed (low):** the agent no longer publishes its API documentation (`/docs`, `/openapi.json`).
+- **Fixed (low):** the agent's speed-test upload takes at most 64 MB within 60 seconds.
+- **Hardened:** HTTPS (agent, and the dashboard with `HANGAR_TLS=1`) only offers TLS 1.2 and 1.3 with AEAD ciphers. No CBC.
+- **Tests:** 9 new tests in `tests/test_hardening_0222.py`. The suite has 205 tests, all passing.
+
+Still open, on purpose (details in SECURITY.md):
+
+- The helper can still stop every container that is not protected and not on the allowlist. Set the allowlist if that is
+  more than you want a compromised dashboard to reach.
+- The dashboard container sees the host's root filesystem read-only (`/hostfs`), so world-readable files on the host are
+  readable from it.
+- Sessions last 30 days.
+- The notification features of 0.2.21 were not part of this test. Their server-side request surface (ntfy, webhook,
+  SMTP, ping targets) still needs its own test.
+- Debian VMs listen on LLMNR (port 5355) by default. Disable it on hosts you do not need it on.
+
+Upgrade notes:
+
+- Use the new `docker-compose.yml` and `docker-compose.agent.yml`. The helper needs the `SETGID` capability. Rebuild with
+  `docker compose up -d --build`.
+- Existing installations keep working over HTTP. Add `HANGAR_TLS=1` to switch the dashboard to HTTPS.
+- Agents need the update from the dashboard as usual, so they get the upload limit and the docs change.
+
 ## 0.2.21-alpha – notifications you can set up in the dashboard
 
 > **Not security-tested yet.** The notification editor, the ping monitor and the incoming-ping counter are new code

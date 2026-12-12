@@ -6,6 +6,11 @@ Die selbst gehostete Steuerzentrale für dein Homelab: sehen, gewarnt werden und
 
 ![Übersicht](docs/overview.png)
 
+> **Neu in 0.2.22: wir haben Hangar als Angreifer getestet und die Befunde behoben.** Der Test lief in einer isolierten
+> Testumgebung. Die Korrekturen sind in dieser Version enthalten. Über HTTP im Heimnetz war die Anmeldung lesbar. Nutzt du
+> das Dashboard im Heimnetz, setze `HANGAR_TLS=1`. Was getestet wurde und was noch offen ist, steht in
+> [SECURITY.de.md](SECURITY.de.md#sicherheitstest-0222).
+
 ## Warum Hangar
 
 Ich habe für mein Homelab ein passendes Dashboard und eine Steuerzentrale gesucht. Nachdem ich Open Pi, Beszel und
@@ -309,8 +314,8 @@ nachgebauten Chip getestet, noch nicht auf echter Hardware. **Beobachte nach Än
 
 ### Benachrichtigungen
 
-> **Neu in 0.2.21 und noch nicht auf Sicherheit getestet.** Bisher nur vom Autor selbst geprüft; eine unabhängige
-> Prüfung folgt so schnell wie möglich. Siehe [SECURITY.de.md](SECURITY.de.md).
+> **Neu in 0.2.21 und noch nicht auf Sicherheit getestet.** Bisher nur vom Autor selbst geprüft; der Test 0.2.22
+> hat es nicht erfasst. Siehe [SECURITY.de.md](SECURITY.de.md#benachrichtigungen-neu-noch-nicht-auf-sicherheit-getestet).
 
 Alles stellst du im Dashboard unter **Einstellungen → Benachrichtigungen** ein:
 
@@ -351,6 +356,12 @@ Namen, z. B. über `tailscale serve`; eine reine IP-Adresse genügt nicht.
 
 ## Sicherheit
 
+- **Sicherheitstest 0.2.22:** wir haben Dashboard, Agent und Helfer im Lab angegriffen. Vier Befunde sind in dieser
+  Version behoben. Die vollständige Liste steht in [SECURITY.de.md](SECURITY.de.md#sicherheitstest-0222).
+  - Mit `HANGAR_TLS=1` läuft das Dashboard über HTTPS. Über HTTP im Heimnetz konnte jeder im Netz Anmeldung und
+    Sitzungs-Cookie mitlesen.
+  - Der Socket des Helfers ist jetzt nur für das Dashboard benutzbar. Optional lässt sich der Helfer mit
+    `HANGAR_HELPER_CONTAINERS` auf benannte Container begrenzen.
 - Hangar hat ein einziges Admin-Konto.
   - Passwörter werden mit scrypt gehasht.
   - Anmeldeversuche sind begrenzt.

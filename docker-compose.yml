@@ -53,11 +53,13 @@ services:
       # Default: containers only. Allow more explicitly in .env: HANGAR_HELPER_ACTIONS=containers,power,updates
       # (power = reboot/shut down this host, updates = update containers). HANGAR_HELPER_ACTIONS= switches everything off.
       HELPER_ACTIONS: ${HANGAR_HELPER_ACTIONS-containers}
+      # Optional (0.2.22): only these containers may be started/stopped (comma list). Empty = all except protected ones.
+      HELPER_CONTAINER_ALLOW: ${HANGAR_HELPER_CONTAINERS-}
     network_mode: none
     pid: host                      # only for reboot/shutdown (signal to systemd)
     read_only: true
     cap_drop: [ALL]
-    cap_add: [KILL]
+    cap_add: [KILL, SETGID]    # SETGID: the socket gets the dashboard's group (0770), nothing else
     # apparmor: Docker's default profile (Debian, Ubuntu) blocks the reboot signal to the host's systemd
     security_opt: ["no-new-privileges:true", "apparmor:unconfined"]
     volumes:

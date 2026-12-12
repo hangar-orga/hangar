@@ -86,12 +86,54 @@ Browser. „Trennen“ entfernt es aus Hangar; das Token in Proxmox löschst du 
   signiert und HttpOnly. TOTP und Passkeys sind optional.
 - Neustart, Herunterfahren, Terminal, Gerät mit Passwort hinzufügen, Agent installieren, Proxmox verbinden, Proxmox-Rechte und
   das Zurücksetzen von Zertifikaten verlangen eine Anmeldung aus den letzten 10 Minuten.
-- Nutze HTTPS für das Dashboard selbst, vor allem bei Anmeldung aus dem Heimnetz. `tailscale serve --bg <Port>`
-  liefert ein echtes Zertifikat.
+- Nutze HTTPS für das Dashboard selbst. Seit 0.2.22 geht das mit `HANGAR_TLS=1` (selbstsigniertes Zertifikat, die
+  Cookies bekommen dann das Attribut `Secure`). `tailscale serve --bg <Port>` liefert stattdessen ein echtes Zertifikat.
+  Über HTTP im Heimnetz kann jeder im selben Netz Passwort und Cookie mitlesen. Hangar warnt im Log davor.
+- Der Helfer lässt sich auf bestimmte Container begrenzen: `HANGAR_HELPER_CONTAINERS` (Dashboard) und `AGENT_CONTAINERS`
+  (Agent), kommagetrennt. Leer bleibt beim alten Verhalten.
+
+## Sicherheitstest 0.2.22
+
+Am 12. Dezember 2026 haben wir Hangar als Angreifer getestet, in einer isolierten Testumgebung: eine Dashboard-VM,
+eine Agent-VM und eine Angreifer-VM in einem eigenen Netz ohne Verbindung zu echten Geräten, Debian 13, Hangar 0.2.21
+vor den Korrekturen. Dieselben Szenarien wurden danach gegen die 0.2.22-Images erneut ausgeführt. Ergebnisse:
+
+| Bereich | Was getestet wurde | Ergebnis |
+|---|---|---|
+| Zugriff ohne Anmeldung | jede API-Route; Pfad-Tricks (`//`, `/./`, `%2e%2e`, Groß-/Kleinschreibung); gefälschte Proxy-Header (`X-Forwarded-For`, `X-Real-IP`); Methoden-Überschreibung | überall 401, keine Umgehung |
+| Erst-Einrichtung | Einrichtungscode nötig; falsche Codes | der Code steht nur im Server-Log; falscher Code 403; nach 5 Versuchen 429 |
+| Anmeldung | wiederholt falsche Passwörter | 429 nach 5 Fehlversuchen; jeder Fehlversuch wird mit der Quell-IP protokolliert |
+| Anfragen von fremden Seiten | ändernde Anfrage mit fremdem `Origin` | 403 |
+| Browser-Schutz | Sicherheits-Header; Cookie-Attribute | strikte CSP, `frame-ancestors 'none'`, `X-Frame-Options: DENY`; Cookies `HttpOnly` und `SameSite=strict` |
+| Angreifer im LAN (ARP-Spoofing) | Anmeldung über HTTP mitgeschnitten, danach Cookie wiederverwendet | **Passwort und Cookie lesbar; mit dem Cookie war man angemeldet.** Behoben: mit `HANGAR_TLS=1` wird nichts Lesbares mitgeschnitten |
+| Ports | vollständiger Port-Scan der Dashboard- und Agent-VM | nur SSH, Dashboard, Agent und LLMNR (5355) |
+| TLS des Agenten | `testssl` | nur TLS 1.2 und 1.3; kein Heartbleed, POODLE, SWEET32, FREAK, LOGJAM, Ticketbleed. CBC-Chiffren wurden angeboten (LUCKY13): entfernt |
+| Agent-API | Anfragen ohne Token; jeder Aktions-Endpunkt; ein gestohlener Agent-Token | ohne Token 401; Aktionen standardmäßig 403; der Token liest nur Messwerte und Fähigkeiten. **Behoben:** API-Dokumentation war öffentlich; Upload-Größe war unbegrenzt |
+| Agent-Zertifikat | ein gefälschter HTTPS-Agent, auf den das Dashboard per ARP-Spoofing umgeleitet wurde | das Dashboard hat das geänderte Zertifikat bemerkt und keinen Token gesendet. Funktioniert wie vorgesehen |
+| SSH | Anmeldemethoden auf der Dashboard-VM | nur Public Key |
+| Container-Rechte | Fähigkeiten des Dashboard-Benutzers; Zugriff auf Host-Dateien; Docker-Socket | effektive Fähigkeiten 0; `/etc/shadow` und `/root/.ssh` verweigert; kein Docker-Socket im Dashboard. Offen: für alle lesbare Host-Dateien sind über `/hostfs` lesbar |
+| Helfer | Socket-Zugriff fremder Benutzer; geschützte Container; Strom und Updates; ungültige Namen; Stoppen eines ungeschützten Containers | **Behoben:** Socket war für alle beschreibbar (jetzt `0770`, Gruppe des Dashboards). Geschützte Container, Strom und Updates abgelehnt. Das Stoppen eines ungeschützten Containers war möglich: die optionale Erlaubnisliste begrenzt es jetzt |
+| Abhängigkeiten | `pip-audit` gegen die gepinnten Anforderungen (12.12.2026) | keine bekannten Sicherheitslücken |
+| Dateien | Rechte im Datenverzeichnis | Geheimnisse `0600`, gehören dem Dashboard-Benutzer |
+
+**Nicht Teil dieses Tests** und deshalb noch offen:
+
+- Die Benachrichtigungen aus 0.2.21: Anfragen des Servers an ntfy, Webhooks, SMTP und Ping-Ziele (z. B. an interne
+  Adressen). Siehe Abschnitt unten.
+- Der SSH-Einrichtungsablauf, bei dem der Assistent einen Agenten per SSH installiert.
+- Konten mit mehr Rechten: im Lab gab es nur ein Admin-Konto.
+- TOTP, Passkeys, die Proxmox-Verbindung und der Tailscale-Weg.
+- Last- und Denial-of-Service-Tests.
+- Das Docker-Image wurde im Lab offline gebaut. Es nutzte `python:3.13-slim` (Tag, ohne Digest) statt des gepinnten
+  `python:3.12-slim`-Digests, weil die mitgebrachten Wheels für 3.13 gebaut waren. Die Python-Pakete stammen aus denselben
+  gehashten Anforderungen. Der Produktions-Build wird mit dem originalen Dockerfile neu gemacht.
+
+Nachvollziehen: `tests/test_hardening_0222.py` prüft die Korrekturen im Code. Die Angriffsschritte wurden von Hand
+ausgeführt; die Lab-Umgebung ist nicht Teil dieses Repositorys.
 
 ## Benachrichtigungen (neu, noch nicht auf Sicherheit getestet)
 
-Der Benachrichtigungs-Editor (0.2.21) wurde bisher nur vom Autor selbst geprüft und getestet. **Eine unabhängige
+Der Benachrichtigungs-Editor (0.2.21) wurde bisher nur vom Autor selbst geprüft und getestet. Der Sicherheitstest 0.2.22 hat ihn nicht erfasst. **Eine unabhängige
 Sicherheitsprüfung steht noch aus und wird so schnell wie möglich nachgeholt.** Was die Funktion kann, damit du das
 Risiko einschätzen kannst:
 

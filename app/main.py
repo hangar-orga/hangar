@@ -585,7 +585,11 @@ async def initial_selftest():
         log.warning("Selbsttest beim Start: %r", e)
 
 
-app = FastAPI(title="Hangar", lifespan=lifespan)
+# Der Agent verrät seine Schnittstelle nicht: die Dokumentation (/docs, /openapi.json) gibt es nur im Dashboard.
+_docs = None if MODE == "agent" else "/docs"
+app = FastAPI(title="Hangar", lifespan=lifespan, docs_url=_docs,
+              redoc_url=None if MODE == "agent" else "/redoc",
+              openapi_url=None if MODE == "agent" else "/openapi.json")
 
 
 @app.exception_handler(StarletteHTTPException)
@@ -632,12 +636,27 @@ def agent_speed_down(mb: int = 8, x_agent_token: str = Header(default="")):
     return StreamingResponse(body, media_type="application/octet-stream", headers={"Content-Length": str(n * 1024 * 1024)})
 
 
+SPEED_UP_MAX_BYTES = 64 * 1024 * 1024   # Speedtest-Upload: mehr als 64 MB braucht niemand
+SPEED_UP_MAX_SECONDS = 60
+
+
 @app.post("/agent/speed/up")
 async def agent_speed_up(request: Request, x_agent_token: str = Header(default="")):
     _agent_auth(x_agent_token)
+    # Der Inhalt wird nur gezählt und verworfen. Ohne Grenzen könnte ein Token-Inhaber die Leitung und
+    # eine Verbindung unbegrenzt lange binden (Befund "unbegrenzter Upload", Pentest 0.2.22).
+    declared = request.headers.get("content-length")
+    if declared and declared.isdigit() and int(declared) > SPEED_UP_MAX_BYTES:
+        raise HTTPException(413, "Upload zu groß")
     n = 0
-    async for chunk in request.stream():
-        n += len(chunk)
+    try:
+        async with asyncio.timeout(SPEED_UP_MAX_SECONDS):
+            async for chunk in request.stream():
+                n += len(chunk)
+                if n > SPEED_UP_MAX_BYTES:
+                    raise HTTPException(413, "Upload zu groß")
+    except TimeoutError:
+        raise HTTPException(408, "Upload hat zu lange gedauert")
     return {"bytes": n}
 
 

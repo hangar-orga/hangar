@@ -83,12 +83,54 @@ browser. Disconnecting removes it from Hangar; delete the token in Proxmox yours
   TOTP and passkeys.
 - Restart, shutdown, terminal, adding a device with a password, installing agents, connecting Proxmox, Proxmox permission setup and
   certificate resets need a sign-in from the last 10 minutes.
-- Use HTTPS for the dashboard itself (`tailscale serve --bg <port>` gives you a real certificate), especially when
-  you sign in from the LAN.
+- Use HTTPS for the dashboard itself. Since 0.2.22 you can set `HANGAR_TLS=1` (self-signed certificate, the cookies
+  then get the `Secure` flag). `tailscale serve --bg <port>` gives you a real certificate instead. Over plain HTTP on
+  the LAN, anyone on the same network can read the password and the cookie. Hangar warns about this in the log.
+- The helper may be limited to specific containers: `HANGAR_HELPER_CONTAINERS` (dashboard) and `AGENT_CONTAINERS`
+  (agent), comma separated. Empty keeps the old behaviour.
+
+## Security test 0.2.22
+
+On 12 December 2026 we tested Hangar as an attacker, in an isolated lab: a dashboard VM, an agent VM and an attacker VM
+on their own network with no route to any real machine, Debian 13, Hangar 0.2.21 before the fixes. The same
+scenarios were run again after the fixes, against the 0.2.22 container images. The results:
+
+| Area | What we did | Result |
+|---|---|---|
+| Access without sign-in | every API route; path tricks (`//`, `/./`, `%2e%2e`, upper case); spoofed proxy headers (`X-Forwarded-For`, `X-Real-IP`); method override | 401 everywhere, no bypass |
+| First-run setup | setup token needed; wrong tokens | the token is only written to the server log; wrong token 403; after 5 tries 429 |
+| Sign-in | repeated wrong passwords | 429 after 5 failures; every failure is logged with the source IP |
+| Requests from other sites | state-changing request with a foreign `Origin` | 403 |
+| Browser protections | security headers; cookie flags | strict CSP, `frame-ancestors 'none'`, `X-Frame-Options: DENY`; cookies `HttpOnly` and `SameSite=strict` |
+| LAN attacker (ARP spoofing) | sniffed a sign-in over plain HTTP, then replayed the cookie | **password and cookie readable; cookie gave a signed-in session.** Fixed: with `HANGAR_TLS=1` nothing readable is captured |
+| Ports | full port scan of the dashboard and agent VMs | only SSH, the dashboard, the agent and LLMNR (5355) |
+| Agent TLS | `testssl` | TLS 1.2 and 1.3 only; no Heartbleed, POODLE, SWEET32, FREAK, LOGJAM, Ticketbleed. CBC ciphers were offered (LUCKY13): removed |
+| Agent API | requests without token; every action endpoint; a stolen per-agent token | 401 without token; actions 403 by default; the token only reads stats and capabilities. **Fixed:** API docs were public on the agent; upload size was unlimited |
+| Agent certificate | a rogue HTTPS agent that the dashboard was pointed at through ARP spoofing | the dashboard noticed the changed certificate and sent no token. Works as intended |
+| SSH | authentication methods on the dashboard VM | public key only |
+| Container privileges | capabilities of the dashboard user; reading host files; Docker socket | effective capabilities 0; `/etc/shadow` and `/root/.ssh` denied; no Docker socket in the dashboard. Open: world-readable host files are readable through `/hostfs` |
+| Helper | socket access by other users; protected containers; power and updates; invalid names; stopping an unprotected container | **Fixed:** socket was writable by everyone (now `0770`, dashboard group). Protected containers, power and updates refused. Stopping an unprotected container was possible: the optional allowlist now limits it |
+| Dependencies | `pip-audit` against the pinned requirements (12 Dec 2026) | no known vulnerabilities |
+| Files | permissions of the data directory | secrets `0600`, owned by the dashboard user |
+
+**Not covered by this test**, so treat them as open:
+
+- The notification features of 0.2.21: server-side requests to ntfy, webhooks, SMTP and ping targets (e.g. to internal
+  addresses). See the section below.
+- The SSH onboarding flow, in which the assistant installs an agent over SSH.
+- Accounts with more rights: there is only one admin account in the lab.
+- TOTP, passkeys, the Proxmox connection and the Tailscale path.
+- Load and denial-of-service tests.
+- The lab image was built offline. It used `python:3.13-slim` (tag, no digest) instead of the pinned
+  `python:3.12-slim` digest, because the wheels it could carry were built for 3.13. The Python packages came from the
+  same hash-pinned requirements. The production build will be done again with the original Dockerfile.
+
+Reproducing it: `tests/test_hardening_0222.py` covers the fixes in code. The attack steps were run by hand; the lab
+setup is not part of this repository.
 
 ## Notifications (new, not yet security-tested)
 
-The notification editor (0.2.21) has only had the author's own review and tests. **An independent security review is
+The notification editor (0.2.21) has only had the author's own review and tests. The 0.2.22 security test did not cover it. **An independent security review is
 still outstanding and will be done as soon as possible.** What the feature can do, so you can judge the risk:
 
 - Whoever can save notification settings (needs a fresh sign-in) makes Hangar send HTTP requests to **any address**

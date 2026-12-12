@@ -6,6 +6,10 @@ The self-hosted control centre for your homelab: watch, get alerted and act, wit
 
 ![Overview](docs/overview.png)
 
+> **New in 0.2.22: we tested Hangar as an attacker, and fixed what we found.** The test ran in an isolated lab. The
+> fixes are in this release. Plain HTTP on your LAN exposed the sign-in. Set `HANGAR_TLS=1` if you use the dashboard on
+> the LAN. What was tested, and what is still open, is in [SECURITY.md](SECURITY.md#security-test-0222).
+
 ## Why Hangar
 
 I was looking for a dashboard and control centre that fits my homelab. After working through Open Pi, Beszel and other
@@ -311,8 +315,8 @@ hardware. **Watch your temperatures** after changing anything.
 
 ### Notifications
 
-> **New in 0.2.21 and not security-tested yet.** Only the author's own review so far; an independent review follows
-> as soon as possible. See [SECURITY.md](SECURITY.md#notifications-new-not-yet-security-tested).
+> **New in 0.2.21 and not security-tested yet.** Only the author's own review so far, and the 0.2.22 test did not
+> cover it. See [SECURITY.md](SECURITY.md#notifications-new-not-yet-security-tested).
 
 Everything is set up in the dashboard under **Settings → Notifications**:
 
@@ -352,6 +356,12 @@ for example via `tailscale serve`; a plain IP address is not enough.
 
 ## Security
 
+- **Security test 0.2.22:** we attacked the dashboard, the agent and the helper in a lab. Four findings were fixed in
+  this release, and the full list of what was tested is in [SECURITY.md](SECURITY.md#security-test-0222).
+  - Set `HANGAR_TLS=1` to serve the dashboard over HTTPS. Over plain HTTP on the LAN, anyone on the network could read
+    the sign-in and the session cookie.
+  - The helper's socket is now only usable by the dashboard. Optionally limit the helper to named containers with
+    `HANGAR_HELPER_CONTAINERS`.
 - Hangar has a single admin account.
   - Passwords are hashed with scrypt.
   - Sign-in is rate-limited.

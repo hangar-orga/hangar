@@ -25,6 +25,14 @@ from . import dockerupdate, hoststats, power
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 ACTIONS = {a for a in os.environ.get("HELPER_ACTIONS", "").replace(" ", "").split(",") if a}
+# Optional: nur diese Container darf der Helfer anfassen (kommagetrennte Namen). Leer = alle außer geschützten.
+# Begrenzt, was ein übernommenes Dashboard stoppen kann (Pentest 0.2.22: ein fremder Container ließ sich stoppen).
+ALLOWED_CONTAINERS = {x.strip() for x in os.environ.get("HELPER_CONTAINER_ALLOW", "").split(",") if x.strip()}
+
+
+def _container_allowed(name):
+    if ALLOWED_CONTAINERS and name not in ALLOWED_CONTAINERS:
+        raise HTTPException(403, "Dieser Container steht nicht auf der Erlaubnisliste des Helfers (HELPER_CONTAINER_ALLOW).")
 KEEP_LABELS = ("com.docker.compose.project", "hangar.protect", "homelab.protect", "hangar.port")
 
 
@@ -77,6 +85,7 @@ def _updates(fn, name, *a):
 @app.post("/docker/containers/{name}/update")
 def docker_update(name: str, check: bool = False):
     """Image ziehen; ohne check=1 den Container bei neuem Image neu anlegen (siehe dockerupdate.py)."""
+    _container_allowed(name)
     return _updates(dockerupdate.check if check else dockerupdate.update, name)
 
 
@@ -84,6 +93,7 @@ def docker_update(name: str, check: bool = False):
 def docker_action(name: str, action: str):
     if "containers" not in ACTIONS:
         raise HTTPException(403, "Container-Aktionen sind auf diesem Host aus.")
+    _container_allowed(name)
     try:
         return hoststats.docker_action_direct(name, action)
     except ValueError as e:

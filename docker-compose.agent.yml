@@ -44,11 +44,12 @@ services:
     environment:
       MODE: helper
       HELPER_ACTIONS: ${AGENT_ACTIONS:-}
+      HELPER_CONTAINER_ALLOW: ${AGENT_CONTAINERS:-}   # optional allowlist (0.2.22), empty = all but protected
     network_mode: none
     pid: host                      # only for reboot/shutdown
     read_only: true
     cap_drop: [ALL]
-    cap_add: [KILL]
+    cap_add: [KILL, SETGID]    # SETGID: the socket gets the dashboard's group (0770), nothing else
     # apparmor: Docker's default profile (Debian, Ubuntu) blocks the reboot signal to the host's systemd
     security_opt: ["no-new-privileges:true", "apparmor:unconfined"]
     volumes:
