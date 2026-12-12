@@ -92,7 +92,7 @@ browser. Disconnecting removes it from Hangar; delete the token in Proxmox yours
 ## Security test 0.2.22
 
 On 12 December 2026 we tested Hangar as an attacker, in an isolated lab: a dashboard VM, an agent VM and an attacker VM
-on their own network with no route to any real machine, Debian 13, Hangar 0.2.21 before the fixes. The same
+on their own network with no route to any real machine, Debian, Hangar 0.2.21 before the fixes. The same
 scenarios were run again after the fixes, against the 0.2.22 container images. The results:
 
 | Area | What we did | Result |

@@ -95,7 +95,7 @@ Browser. „Trennen“ entfernt es aus Hangar; das Token in Proxmox löschst du 
 ## Sicherheitstest 0.2.22
 
 Am 12. Dezember 2026 haben wir Hangar als Angreifer getestet, in einer isolierten Testumgebung: eine Dashboard-VM,
-eine Agent-VM und eine Angreifer-VM in einem eigenen Netz ohne Verbindung zu echten Geräten, Debian 13, Hangar 0.2.21
+eine Agent-VM und eine Angreifer-VM in einem eigenen Netz ohne Verbindung zu echten Geräten, Debian, Hangar 0.2.21
 vor den Korrekturen. Dieselben Szenarien wurden danach gegen die 0.2.22-Images erneut ausgeführt. Ergebnisse:
 
 | Bereich | Was getestet wurde | Ergebnis |
