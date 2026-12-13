@@ -128,26 +128,58 @@ scenarios were run again after the fixes, against the 0.2.22 container images. T
 Reproducing it: `tests/test_hardening_0222.py` covers the fixes in code. The attack steps were run by hand; the lab
 setup is not part of this repository.
 
-## Notifications (new, not yet security-tested)
+## Security test 0.2.24
 
-The notification editor (0.2.21) has only had the author's own review and tests. The 0.2.22 security test did not cover it. **An independent security review is
-still outstanding and will be done as soon as possible.** What the feature can do, so you can judge the risk:
+On 13 December 2026 we tested the notifications (ntfy, webhook, SMTP, ping targets), the SSH onboarding flow, TOTP,
+passkeys and the Tailscale path, in the same isolated lab as the 0.2.22 test, against Hangar 0.2.23 before the fix
+and again against 0.2.24 after it.
 
-- Whoever can save notification settings (needs a fresh sign-in) makes Hangar send HTTP requests to **any address**
-  (ntfy, webhook), connect to **any SMTP server** and **ping or TCP-connect to any host** from the machine Hangar
-  runs on. That is a way to reach things inside your network, so protect the sign-in like the rest of the admin features.
+| Area | What we did | Result |
+|---|---|---|
+| Notification targets (SSRF) | pointed ntfy, webhook and SMTP at `127.0.0.1`, `localhost`, `::1` and the cloud-metadata address `169.254.169.254` (a loopback listener on the dashboard VM caught the request) | **The server made the request.** A saved webhook kept sending every later alert (including the "too many failed sign-ins" notice) to that address until changed. Fixed: `notify.reject_internal_target()` refuses loopback and link-local hosts for all three channels, resolving hostnames first; LAN addresses (`192.168.x`, `10.x`, your own ntfy/webhook server) are still allowed, since that is a real use case |
+| `/api/setup/alerts/test` (legacy single-ntfy-target test) | sent it an attacker-chosen server with a plain session, no fresh sign-in | **It ran anyway** (every other endpoint that changes or tests notification settings already required a fresh sign-in; this one was missed). Fixed: now requires one, like `/alerts` and `/notify` |
+| Ping targets as a port/host scanner | added targets at arbitrary internal addresses | works as designed (that is the point of the feature: watching devices on your own network), already needs a fresh sign-in to add |
+| Login lockout | 6 wrong passwords in a row | 429 after the 5th, as in the 0.2.22 test |
+| Load | 200 concurrent requests to a read endpoint | answered in under a second, no errors, no crash |
+| SSH onboarding (code review, not live-attacked this round) | read through `app/onboard.py` and `app/terminal.py`: key generation, TOFU host-key pinning, the WebSocket terminal's own auth and same-origin check (the general middleware does not cover WebSockets) | no injection risk (uses `asyncssh`, never a shell); design looks sound, but this round did not run a live attack against it (e.g. a hostile SSH server during pairing) |
+| TOTP, passkeys, Tailscale (code review, not live-attacked this round) | read through `app/auth.py` (password hashing, TOTP window and replay guard, WebAuthn origin/RP-ID checks, elevation and lockout) and the Tailscale status code (`app/setup.py`) | no header-based identity is trusted (no "Tailscale-User" style header), so it cannot be spoofed by a LAN neighbour; everything needing a passkey, TOTP setup or policy change already required a fresh sign-in. Not yet run as a live attack (brute-forcing a real TOTP window, a cloned passkey authenticator, a MITM during initial pairing) |
+
+**Still not covered**, so treat it as open:
+
+- A live attack against SSH onboarding, TOTP and passkeys (only code review so far, see above).
+- Accounts with more rights: there is still only one admin account in the lab.
+- The Proxmox connection.
+- Redirects or slow/hostile servers on the webhook/ntfy/SMTP side (the request is still made; a server that stalls
+  or redirects to another internal address was not tried).
+
+Reproducing it: `tests/test_hardening_pentest.py` and `tests/test_notify.py` cover the fixes in code. The attack
+steps were run by hand against the lab; the lab setup is not part of this repository.
+
+## Notifications
+
+What the feature can do, so you can judge the risk:
+
+- Whoever can save notification settings (needs a fresh sign-in) makes Hangar send HTTP requests to any address
+  outside your own machine (ntfy, webhook), connect to any SMTP server outside your own machine and ping or
+  TCP-connect to any host from the machine Hangar runs on. Loopback and link-local addresses (including the
+  cloud-metadata address `169.254.169.254`) are refused since the 0.2.24 fix above; everything else, including
+  addresses inside your LAN, is still allowed on purpose (a self-hosted ntfy or webhook receiver is a real case).
+  Protect the sign-in like the rest of the admin features.
 - Error messages of a failed test (for example "connection refused") are shown in the dashboard; they can reveal
   whether an address is reachable.
 - Tokens, SMTP passwords and topics are stored **in plain text** in `data/setup.json` (file mode 0600, like the SSH
   key). The browser never gets them back, only "set: yes/no" and, for tokens, the last 4 characters.
 - *Send test* works with a plain session (it can only send a fixed test message to channels that are already saved).
-  It is not rate-limited.
+  It is not rate-limited. The legacy single-target test (`/api/setup/alerts/test`) now needs a fresh sign-in, like
+  everything else that picks the destination.
 - Pings use an unprivileged ICMP socket (no root, no extra capability), falling back to TCP connects.
 - Incoming-ping detection only reads a counter from `/proc/net/snmp`. It does not capture packets.
 - Not covered by tests against attackers yet: abuse via redirects or slow servers on the webhook/ntfy addresses and
   the SMTP dialogue with hostile servers.
 
-If you do not need these features, do not enter any channels or ping targets.
+If you do not need these features, do not enter any channels or ping targets. If you set up a webhook, ntfy topic or
+SMTP account before 0.2.24, it was not pointed at your own machine (that part of the config is unaffected either
+way) unless you had deliberately entered a loopback address yourself.
 
 ## Known limits, honestly
 

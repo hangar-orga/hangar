@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.2.24-alpha – security test: notifications, SSH, TOTP/passkeys, Tailscale, load
+
+We attacked the parts the 0.2.22 test had left open, in the same isolated lab. What was tested, and with what
+result, is in [SECURITY.md](SECURITY.md#security-test-0224).
+
+- **Fixed (medium, SSRF):** a notification target (ntfy, webhook or SMTP server) could point at `127.0.0.1`,
+  `localhost`, `::1` or the cloud-metadata address `169.254.169.254`, and Hangar would make the request. A saved
+  webhook kept sending every later alert there. `notify.reject_internal_target()` now refuses loopback and
+  link-local hosts for all three channels (addresses on your own LAN are still allowed on purpose).
+- **Fixed (low):** `/api/setup/alerts/test` (the legacy single-ntfy-target test) could be called with a plain
+  session, without a fresh sign-in, unlike every other endpoint that changes or tests notification settings. It now
+  needs one too.
+- **Checked, no change needed:** the ping-target scanner, the login lockout, 200 concurrent requests to a read
+  endpoint (no errors), and — by code review rather than a live attack this round — the SSH onboarding flow, TOTP,
+  passkeys and the Tailscale status code. Details and what is still open in SECURITY.md.
+- **Tests:** 18 new tests in `tests/test_hardening_pentest.py` and `tests/test_notify.py`. The suite has 223 tests,
+  all passing.
+
 ## 0.2.23-alpha – clearer "resolved" notifications
 
 - **Fixed:** the "resolved" notification repeated the original problem text after "Back to normal", e.g. "Back to normal:

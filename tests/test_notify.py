@@ -293,3 +293,30 @@ def test_hints_never_reveal_topic_or_url_parts():
     pub = notify.public(new, {})
     assert pub["channels"]["ntfy"]["url_hint"] == "ntfy.sh"
     assert "geheim-thema" not in json.dumps(pub)
+
+
+# ---------------------------------------------------------------- SSRF: Security-Test 0.2.24 (Red/Blue-Lab)
+@pytest.mark.parametrize("host", ["127.0.0.1", "127.0.0.53", "localhost", "169.254.169.254", "::1", "[::1]"])
+def test_reject_internal_target_blocks_loopback_and_link_local(host):
+    with pytest.raises(ValueError):
+        notify.reject_internal_target(host)
+
+
+@pytest.mark.parametrize("host", ["ntfy.sh", "10.0.0.5", "192.168.1.50", "my-ntfy.example.org"])
+def test_reject_internal_target_allows_external_and_lan_hosts(host):
+    notify.reject_internal_target(host)   # darf nicht werfen
+
+
+@pytest.mark.parametrize("channel,url_field", [("ntfy", "url"), ("webhook", "url")])
+def test_validate_rejects_loopback_notification_targets(channel, url_field):
+    b = body()
+    b["channels"][channel] = {"on": True, url_field: "http://127.0.0.1:8091/hook", "token": "", "level": "all"}
+    with pytest.raises(ValueError):
+        notify.validate(b, {})
+
+
+def test_validate_rejects_loopback_email_server():
+    b = body()
+    b["channels"]["email"]["host"] = "127.0.0.1"
+    with pytest.raises(ValueError):
+        notify.validate(b, {})

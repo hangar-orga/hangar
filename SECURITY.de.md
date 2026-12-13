@@ -131,28 +131,59 @@ vor den Korrekturen. Dieselben Szenarien wurden danach gegen die 0.2.22-Images e
 Nachvollziehen: `tests/test_hardening_0222.py` prüft die Korrekturen im Code. Die Angriffsschritte wurden von Hand
 ausgeführt; die Lab-Umgebung ist nicht Teil dieses Repositorys.
 
-## Benachrichtigungen (neu, noch nicht auf Sicherheit getestet)
+## Sicherheitstest 0.2.24
 
-Der Benachrichtigungs-Editor (0.2.21) wurde bisher nur vom Autor selbst geprüft und getestet. Der Sicherheitstest 0.2.22 hat ihn nicht erfasst. **Eine unabhängige
-Sicherheitsprüfung steht noch aus und wird so schnell wie möglich nachgeholt.** Was die Funktion kann, damit du das
-Risiko einschätzen kannst:
+Am 13. Dezember 2026 haben wir die Benachrichtigungen (ntfy, Webhook, SMTP, Ping-Ziele), die SSH-Einrichtung, TOTP,
+Passkeys und den Tailscale-Pfad im selben isolierten Lab wie beim Test 0.2.22 getestet, gegen Hangar 0.2.23 vor der
+Korrektur und erneut gegen 0.2.24 danach.
+
+| Bereich | Was wir gemacht haben | Ergebnis |
+|---|---|---|
+| Benachrichtigungsziele (SSRF) | ntfy, Webhook und SMTP auf `127.0.0.1`, `localhost`, `::1` und die Cloud-Metadaten-Adresse `169.254.169.254` gerichtet (ein Mithör-Server auf der Dashboard-VM fing die Anfrage ab) | **Der Server hat die Anfrage geschickt.** Ein gespeicherter Webhook schickte danach jeden weiteren Alarm (auch den Hinweis „zu viele Fehlversuche“) an diese Adresse, bis er geändert wurde. Behoben: `notify.reject_internal_target()` weist Loopback- und Link-Local-Ziele für alle drei Kanäle zurück und löst dafür zuerst den Hostnamen auf; Adressen im eigenen Netz (`192.168.x`, `10.x`, ein eigener ntfy-/Webhook-Server) bleiben erlaubt, das ist ein echter Anwendungsfall |
+| `/api/setup/alerts/test` (alter Einzel-ntfy-Test) | mit frei gewähltem Server und ohne frische Anmeldung aufgerufen | **Lief trotzdem.** Jeder andere Endpunkt, der Benachrichtigungen ändert oder testet, verlangte schon eine frische Anmeldung, dieser wurde übersehen. Behoben: verlangt sie jetzt auch, wie `/alerts` und `/notify` |
+| Ping-Ziele als Netz-/Portscanner | Ziele auf beliebige interne Adressen gelegt | funktioniert wie vorgesehen (genau dafür ist die Funktion da: Geräte im eigenen Netz beobachten), braucht schon eine frische Anmeldung zum Anlegen |
+| Sperre nach Fehlversuchen | 6 falsche Passwörter hintereinander | 429 nach dem 5., wie beim Test 0.2.22 |
+| Last | 200 gleichzeitige Anfragen an einen Lese-Endpunkt | in unter einer Sekunde beantwortet, keine Fehler, kein Absturz |
+| SSH-Einrichtung (Code-Durchsicht, dieses Mal nicht live angegriffen) | `app/onboard.py` und `app/terminal.py` durchgesehen: Schlüsselerzeugung, TOFU-Host-Key-Pinning, die eigene Prüfung des WebSocket-Terminals (die allgemeine Middleware gilt dort nicht) | kein Injection-Risiko (nutzt `asyncssh`, nie eine Shell); das Design wirkt solide, aber dieser Durchgang hat keinen echten Angriff darauf gefahren (z. B. einen feindlichen SSH-Server während der Einrichtung) |
+| TOTP, Passkeys, Tailscale (Code-Durchsicht, dieses Mal nicht live angegriffen) | `app/auth.py` durchgesehen (Passwort-Hashing, TOTP-Zeitfenster und Wiederverwendungsschutz, WebAuthn-Origin-/RP-ID-Prüfung, Bestätigung und Sperre) sowie den Tailscale-Status-Code (`app/setup.py`) | es wird keiner Kopfzeile eine Identität abgenommen (kein „Tailscale-User”-artiger Header), also nichts, was ein Nachbar im LAN fälschen könnte; alles, was einen Passkey, TOTP-Einrichtung oder eine Regeländerung braucht, verlangte schon eine frische Anmeldung. Noch kein echter Angriff (ein echtes TOTP-Zeitfenster brute-forcen, ein nachgebauter Passkey-Authenticator, MITM während der Erstkopplung) |
+
+**Noch nicht erfasst**, also als offen behandeln:
+
+- Ein echter Angriff auf SSH-Einrichtung, TOTP und Passkeys (bisher nur Code-Durchsicht, siehe oben).
+- Konten mit mehr Rechten: im Lab gibt es weiterhin nur ein Admin-Konto.
+- Die Proxmox-Verbindung.
+- Weiterleitungen oder langsame/feindliche Server auf der Webhook-/ntfy-/SMTP-Seite (die Anfrage wird trotzdem
+  geschickt; ein Server, der hängen bleibt oder auf eine andere interne Adresse weiterleitet, wurde nicht ausprobiert).
+
+Zum Nachvollziehen: `tests/test_hardening_pentest.py` und `tests/test_notify.py` decken die Korrekturen im Code ab.
+Die Angriffsschritte liefen von Hand gegen das Lab; der Lab-Aufbau ist nicht Teil dieses Repos.
+
+## Benachrichtigungen
+
+Was die Funktion kann, damit du das Risiko einschätzen kannst:
 
 - Wer die Benachrichtigungs-Einstellungen speichern kann (frische Anmeldung nötig), lässt Hangar HTTP-Anfragen an
-  **beliebige Adressen** schicken (ntfy, Webhook), sich mit **beliebigen SMTP-Servern** verbinden und **beliebige
-  Rechner anpingen oder per TCP ansprechen**, und zwar von dem Rechner aus, auf dem Hangar läuft. Damit lässt sich
-  Erreichbares im eigenen Netz abtasten. Schütze die Anmeldung wie die übrigen Admin-Funktionen.
+  jede Adresse außerhalb des eigenen Rechners schicken (ntfy, Webhook), sich mit jedem SMTP-Server außerhalb des
+  eigenen Rechners verbinden und beliebige Rechner anpingen oder per TCP ansprechen, von dem Rechner aus, auf dem
+  Hangar läuft. Loopback- und Link-Local-Adressen (auch die Cloud-Metadaten-Adresse `169.254.169.254`) weist Hangar
+  seit der Korrektur in 0.2.24 (siehe oben) zurück; alles andere, auch Adressen im eigenen Netz, bleibt bewusst
+  erlaubt (ein selbst betriebener ntfy- oder Webhook-Server ist ein echter Fall). Schütze die Anmeldung wie die
+  übrigen Admin-Funktionen.
 - Fehlertexte eines fehlgeschlagenen Tests (z. B. „Verbindung abgelehnt“) erscheinen im Dashboard und können
   verraten, ob eine Adresse erreichbar ist.
 - Tokens, SMTP-Passwörter und Themen liegen **im Klartext** in `data/setup.json` (Dateirechte 0600, wie der
-  SSH-Schlüssel). Der Browser bekommt sie nie zurück, nur „gesetzt: ja/nein“ und bei Tokens die letzten 4 Zeichen.
+  SSH-Schlüssel). Der Browser bekommt sie nie zurück, nur „gesetzt: ja/nein” und bei Tokens die letzten 4 Zeichen.
 - *Test senden* geht mit einer normalen Sitzung (es schickt nur eine feste Testnachricht an schon gespeicherte
-  Kanäle) und hat keine Begrenzung der Häufigkeit.
+  Kanäle) und hat keine Begrenzung der Häufigkeit. Der alte Einzel-Test (`/api/setup/alerts/test`) braucht jetzt
+  eine frische Anmeldung, wie alles andere, das das Ziel frei wählt.
 - Pings laufen über einen unprivilegierten ICMP-Socket (kein root, keine zusätzliche Berechtigung), mit TCP als Rückfall.
 - Die Erkennung eingehender Pings liest nur einen Zähler aus `/proc/net/snmp`. Es werden keine Pakete mitgeschnitten.
 - Noch nicht gegen Angriffe getestet: Missbrauch über Weiterleitungen oder sehr langsame Server bei Webhook/ntfy
   und der SMTP-Dialog mit feindlichen Servern.
 
-Brauchst du die Funktionen nicht, trage keine Kanäle und keine Ping-Ziele ein.
+Brauchst du die Funktionen nicht, trage keine Kanäle und keine Ping-Ziele ein. Hattest du vor 0.2.24 schon einen
+Webhook, ein ntfy-Thema oder ein SMTP-Konto eingerichtet, zeigte das nicht auf deinen eigenen Rechner (an diesem Teil
+der Einstellung ändert sich nichts), außer du hattest selbst bewusst eine Loopback-Adresse eingetragen.
 
 ## Grenzen, ehrlich gesagt
 

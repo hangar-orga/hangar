@@ -166,6 +166,7 @@ def check_url(s, what="Adresse"):
 
 def ntfy_url(server, topic):
     server = check_url(server or "https://ntfy.sh", "ntfy-Server")
+    notify.reject_internal_target(urlparse(server).hostname, "ntfy-Server")
     topic = (topic or "").strip()
     if not TOPIC_RE.match(topic):
         raise ValueError("Thema: 1–64 Zeichen, nur Buchstaben, Ziffern, Minus und Unterstrich.")
@@ -1498,7 +1499,8 @@ def make_router(state, auth_store, auth_enabled, agent_token_fn):
         return {"ok": True}
 
     @r.post("/alerts/test")
-    async def test_alerts(body: AlertsReq):
+    async def test_alerts(body: AlertsReq, request: Request):
+        require_elevated(auth_store, request, auth_enabled)   # sonst ließe sich der Server zu beliebigen Zielen schicken (SSRF)
         if body.topic.strip():
             try:
                 cfg = {"ntfy": ntfy_url(body.server, body.topic), "lang": body.lang if body.lang in ("de", "en") else "de"}

@@ -87,10 +87,34 @@ def _text(v, what, maxlen=300, allow_empty=True):
     return s
 
 
+def reject_internal_target(host, what="Adresse"):
+    """Kein Loopback/Link-Local (z. B. 127.0.0.1, 169.254.169.254) als Ziel für ausgehende Benachrichtigungen:
+    sonst könnte, wer einen Kanal einrichtet, den Server zwingen, sich selbst oder interne Dienste anzusprechen
+    (SSRF). Private Heimnetz-Adressen bleiben erlaubt (eigener ntfy-/Webhook-Server im LAN ist ein echter Fall)."""
+    if not host:
+        return
+    try:
+        ip = ipaddress.ip_address(host.strip("[]"))
+    except ValueError:
+        try:
+            infos = socket.getaddrinfo(host, None)
+        except (socket.gaierror, UnicodeError):
+            return  # unauflösbar: scheitert ohnehin beim Versand, nichts zu verbieten
+        ips = [ipaddress.ip_address(info[4][0]) for info in infos]
+    else:
+        ips = [ip]
+    for ip in ips:
+        if ip.is_loopback or ip.is_link_local or ip.is_unspecified:
+            raise ValueError(f"{what}: Diese Adresse zeigt auf das Gerät selbst oder sein eigenes Netzwerk-"
+                             f"Interface, das ist für Benachrichtigungsziele nicht erlaubt.")
+
+
 def _url(v, what):
     s = _text(v, what, 500)
     if s and not re.match(r"^https?://[^\s]+$", s):
         raise ValueError(f"{what}: muss mit http:// oder https:// beginnen.")
+    if s:
+        reject_internal_target(urlsplit(s).hostname, what)
     return s
 
 
@@ -144,6 +168,8 @@ def validate(body, old):
             c["to"] = ", ".join(to)
             if c["host"] and not valid_address(c["host"]):
                 raise ValueError("E-Mail-Server: kein gültiger Servername.")
+            if c["host"]:
+                reject_internal_target(c["host"], "E-Mail-Server")
         if c["on"]:
             _need(name, c)
         out["channels"][name] = c
