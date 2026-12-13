@@ -6,9 +6,10 @@ The self-hosted control centre for your homelab: watch, get alerted and act, wit
 
 ![Overview](docs/overview.png)
 
-> **New in 0.2.22: we tested Hangar as an attacker, and fixed what we found.** The test ran in an isolated lab. The
-> fixes are in this release. Plain HTTP on your LAN exposed the sign-in. Set `HANGAR_TLS=1` if you use the dashboard on
-> the LAN. What was tested, and what is still open, is in [SECURITY.md](SECURITY.md#security-test-0222).
+> **New in 0.3.0: a second security-test round.** We keep attacking Hangar in an isolated lab and fixing what we find —
+> so far the dashboard, agent and helper (0.2.22), the notification targets (0.2.24, an SSRF fix), and SSH onboarding,
+> TOTP/passkeys, Tailscale and the agent/host boundary (0.3.0). Plain HTTP on your LAN exposes the sign-in: set
+> `HANGAR_TLS=1` if you run the dashboard on the LAN. What was tested, and what is still open, is in [SECURITY.md](SECURITY.md).
 
 ## Why Hangar
 
@@ -315,8 +316,8 @@ hardware. **Watch your temperatures** after changing anything.
 
 ### Notifications
 
-> **New in 0.2.21 and not security-tested yet.** Only the author's own review so far, and the 0.2.22 test did not
-> cover it. See [SECURITY.md](SECURITY.md#notifications-new-not-yet-security-tested).
+> **Security-tested in 0.2.24.** An earlier version let a notification target (ntfy, webhook, SMTP) point at the server
+> itself or its own network (SSRF); loopback and link-local targets are now refused. See [SECURITY.md](SECURITY.md#notifications).
 
 Everything is set up in the dashboard under **Settings → Notifications**:
 
@@ -356,8 +357,9 @@ for example via `tailscale serve`; a plain IP address is not enough.
 
 ## Security
 
-- **Security test 0.2.22:** we attacked the dashboard, the agent and the helper in a lab. Four findings were fixed in
-  this release, and the full list of what was tested is in [SECURITY.md](SECURITY.md#security-test-0222).
+- **Security-tested across several rounds in an isolated lab** (0.2.22 dashboard/agent/helper, 0.2.24 notification
+  targets, 0.3.0 SSH onboarding / TOTP / passkeys / Tailscale / agent-host / load), with the findings fixed each time;
+  the full list of what was tested is in [SECURITY.md](SECURITY.md#security-test-030).
   - Set `HANGAR_TLS=1` to serve the dashboard over HTTPS. Over plain HTTP on the LAN, anyone on the network could read
     the sign-in and the session cookie.
   - The helper's socket is now only usable by the dashboard. Optionally limit the helper to named containers with

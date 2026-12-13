@@ -1,5 +1,5 @@
 """Version dieser Hangar-Installation (Agents melden sie dem Dashboard; ein Code-Update vergleicht damit)."""
-VERSION = "0.2.24"
+VERSION = "0.3.0"
 
 
 def parse(v):

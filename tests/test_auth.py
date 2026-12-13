@@ -1,4 +1,5 @@
 import time
+from types import SimpleNamespace
 
 from app import auth
 
@@ -23,6 +24,23 @@ def test_totp_known_vector():
     import base64
     secret = base64.b32encode(b"12345678901234567890").decode()
     assert auth._hotp(secret, 1) == "287082"
+
+
+def test_client_uses_last_forwarded_hop_not_client_supplied():
+    # Pentest 0.3.0: Hinter einem vertrauten Proxy (Loopback) hängt dieser die gesehene Absenderadresse rechts an.
+    # _client muss diesen letzten Eintrag nehmen, nicht den ersten (den der Client selbst fälschen kann), sonst
+    # ließe sich die Sperre pro Absender mit rotierendem X-Forwarded-For umgehen.
+    def req(peer, xff):
+        headers = {"x-forwarded-for": xff} if xff is not None else {}
+        return SimpleNamespace(client=SimpleNamespace(host=peer),
+                               headers=SimpleNamespace(get=lambda k, d="": headers.get(k, d)))
+
+    # vertrauter Proxy (Loopback): der Proxy hängt die echte Absenderadresse hinten an -> die zählt
+    assert auth._client(req("127.0.0.1", "1.2.3.4, 203.0.113.9")) == "203.0.113.9"
+    # gefälschter einzelner Wert eines direkten (nicht vertrauten) Absenders wird ignoriert
+    assert auth._client(req("10.0.0.5", "9.9.9.9")) == "10.0.0.5"
+    # ohne Header: der Peer selbst
+    assert auth._client(req("127.0.0.1", None)) == "127.0.0.1"
 
 
 def test_session_signing(tmp_path):

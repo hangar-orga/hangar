@@ -6,10 +6,11 @@ Die selbst gehostete Steuerzentrale für dein Homelab: sehen, gewarnt werden und
 
 ![Übersicht](docs/overview.png)
 
-> **Neu in 0.2.22: wir haben Hangar als Angreifer getestet und die Befunde behoben.** Der Test lief in einer isolierten
-> Testumgebung. Die Korrekturen sind in dieser Version enthalten. Über HTTP im Heimnetz war die Anmeldung lesbar. Nutzt du
-> das Dashboard im Heimnetz, setze `HANGAR_TLS=1`. Was getestet wurde und was noch offen ist, steht in
-> [SECURITY.de.md](SECURITY.de.md#sicherheitstest-0222).
+> **Neu in 0.3.0: eine zweite Sicherheitstest-Runde.** Wir greifen Hangar immer wieder in einer isolierten Testumgebung
+> an und beheben die Befunde — bisher Dashboard, Agent und Helfer (0.2.22), die Benachrichtigungsziele (0.2.24, ein
+> SSRF-Fix) sowie SSH-Einrichtung, TOTP/Passkeys, Tailscale und die Agent-/Host-Grenze (0.3.0). Über HTTP im Heimnetz ist
+> die Anmeldung lesbar: Nutzt du das Dashboard im Heimnetz, setze `HANGAR_TLS=1`. Was getestet wurde und was offen ist,
+> steht in [SECURITY.de.md](SECURITY.de.md).
 
 ## Warum Hangar
 
@@ -314,8 +315,9 @@ nachgebauten Chip getestet, noch nicht auf echter Hardware. **Beobachte nach Än
 
 ### Benachrichtigungen
 
-> **Neu in 0.2.21 und noch nicht auf Sicherheit getestet.** Bisher nur vom Autor selbst geprüft; der Test 0.2.22
-> hat es nicht erfasst. Siehe [SECURITY.de.md](SECURITY.de.md#benachrichtigungen-neu-noch-nicht-auf-sicherheit-getestet).
+> **In 0.2.24 auf Sicherheit getestet.** Eine frühere Version ließ ein Benachrichtigungsziel (ntfy, Webhook, SMTP) auf
+> den Server selbst oder sein eigenes Netz zeigen (SSRF); Loopback- und Link-Local-Ziele werden jetzt abgelehnt. Siehe
+> [SECURITY.de.md](SECURITY.de.md#benachrichtigungen).
 
 Alles stellst du im Dashboard unter **Einstellungen → Benachrichtigungen** ein:
 
@@ -356,8 +358,9 @@ Namen, z. B. über `tailscale serve`; eine reine IP-Adresse genügt nicht.
 
 ## Sicherheit
 
-- **Sicherheitstest 0.2.22:** wir haben Dashboard, Agent und Helfer im Lab angegriffen. Vier Befunde sind in dieser
-  Version behoben. Die vollständige Liste steht in [SECURITY.de.md](SECURITY.de.md#sicherheitstest-0222).
+- **In mehreren Runden im isolierten Lab auf Sicherheit getestet** (0.2.22 Dashboard/Agent/Helfer, 0.2.24
+  Benachrichtigungsziele, 0.3.0 SSH-Einrichtung / TOTP / Passkeys / Tailscale / Agent-Host / Last), Befunde jeweils
+  behoben; die vollständige Liste steht in [SECURITY.de.md](SECURITY.de.md#sicherheitstest-030).
   - Mit `HANGAR_TLS=1` läuft das Dashboard über HTTPS. Über HTTP im Heimnetz konnte jeder im Netz Anmeldung und
     Sitzungs-Cookie mitlesen.
   - Der Socket des Helfers ist jetzt nur für das Dashboard benutzbar. Optional lässt sich der Helfer mit

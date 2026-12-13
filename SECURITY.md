@@ -155,6 +155,31 @@ and again against 0.2.24 after it.
 Reproducing it: `tests/test_hardening_pentest.py` and `tests/test_notify.py` cover the fixes in code. The attack
 steps were run by hand against the lab; the lab setup is not part of this repository.
 
+## Security test 0.3.0
+
+On 13 December 2026 a second pass (a different model, same isolated lab) live-attacked the areas that 0.2.24 had
+only code-reviewed — SSH onboarding, TOTP, passkeys, Tailscale — plus the agent/host boundary and load, against
+Hangar 0.2.24 before the fix and again against 0.3.0 after it.
+
+| Area | What we did | Result |
+|---|---|---|
+| Failed-login lockout behind a proxy (`X-Forwarded-For`) | behind a reverse proxy / `tailscale serve` (so the direct peer is loopback), sent repeated wrong logins while **rotating the first `X-Forwarded-For` value** | **The per-sender lockout was bypassed** — 10+ wrong logins in a row, no 429. The per-IP counter was keyed on the first `X-Forwarded-For` entry, which the client can set; only the trusted proxy's appended entry is trustworthy. The global cap (20 failures across all senders / 5 min) still stopped an actual brute-force. Fixed: `_client()` now takes the **last** hop, not the first (`app/auth.py`); re-verified live (locks at 5 again). Note: a direct LAN attacker was never affected — `X-Forwarded-For` is ignored unless the peer is loopback or in `TRUSTED_PROXIES` |
+| TOTP (live) | enabled TOTP on the account, then replayed the just-used 6-digit code at login, tried wrong codes | replay **rejected** ("code wrong or expired" — the used-counter guard holds), a fresh code logged in, wrong codes returned 401 and counted toward the lockout |
+| Passkeys (live) | started WebAuthn register/login against a bare IP and with spoofed `Host`/`Origin` | login/registration against an IP is **refused** (needs HTTPS with a hostname); the RP-ID follows the validated `Origin`==`Host`, so a passkey cannot be replayed under a different origin and a bare IP cannot start a ceremony |
+| SSH onboarding (live + review) | inspected the first-contact host-key flow and the fixed install scripts | TOFU like OpenSSH: the **first** connection accepts any host key, so a MITM present during the very first pairing (while a one-time device password is used) could capture that password — inherent to TOFU, documented, not a code bug. Commands use fixed scripts with regex/`SAFE_PATH`-validated interpolation, run through `asyncssh` (never a shell): no injection |
+| Agent / host takeover | hit the agent endpoints without/with a wrong token; reviewed what a **stolen** agent token grants | every agent route needs the token (`hmac.compare_digest`); `power`/`containers`/`updates` are each gated by `AGENT_ACTIONS`; the root helper is limited to a container allow-list and, even with `updates`, only re-creates the **same** container with its **own** config and image (digest-pinned images skipped) — no path from a token to arbitrary host code. The dashboard's TOFU cert-pin **refused a changed agent certificate live** (no token sent to the new cert). Per-agent tokens are HMAC-derived, so one compromised agent cannot talk to another |
+| Tailscale | checked where tailnet identity comes from | only from the **local** `tailscaled` (CLI or its Unix socket), never from a network header — a LAN/tailnet neighbour cannot inject a fake peer or spoof a "Tailscale-User" header |
+| Load | 50 and 150 concurrent connections for 25 s / 15 s | **0 errors**, no 5xx, no crash; throughput ceiling ~210 req/s (single worker + per-connection TLS), latency degrades gracefully (p99 ≈ 0.37 s at 50, ≈ 1.2 s at 150); memory stable (~150 → ~200 MiB of 2 GiB, no leak) |
+
+**Still open**, so treat it as unverified:
+
+- Accounts with more rights / multi-user: still only one admin account in the lab.
+- A real MITM during the very first SSH pairing (the TOFU window above) was reasoned about, not executed.
+- The Proxmox connection and redirect/slow hostile servers on the webhook/ntfy/SMTP side (unchanged from 0.2.24).
+
+Reproducing it: `tests/test_auth.py` covers the `X-Forwarded-For` fix and the TOTP replay guard in code. The live
+attack steps were run by hand against the lab; the lab setup is not part of this repository.
+
 ## Notifications
 
 What the feature can do, so you can judge the risk:

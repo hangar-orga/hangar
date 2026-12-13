@@ -281,8 +281,12 @@ def _client(request):
     ip = request.client.host if request.client else "?"
     try:  # hinter tailscale serve / Docker: echten Absender aus X-Forwarded-For nehmen
         if ipaddress.ip_address(ip).is_loopback or ip in TRUSTED_PROXIES:   # nicht jeder LAN-Client darf den Absender setzen
-            fwd = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
-            return fwd or ip
+            # Den letzten Eintrag nehmen, nicht den ersten: der vertraute Proxy (Loopback/TRUSTED_PROXIES) hängt die
+            # von ihm gesehene Absenderadresse rechts an, alles links davon kann der Client selbst gesetzt haben. Mit
+            # dem ersten Eintrag ließe sich über einen gefälschten X-Forwarded-For die Sperre pro Absender umgehen
+            # (jedes Mal eine andere Fake-Adresse), gefunden im Pentest 0.3.0.
+            parts = [p.strip() for p in request.headers.get("x-forwarded-for", "").split(",") if p.strip()]
+            return parts[-1] if parts else ip
     except ValueError:
         pass
     return ip

@@ -158,6 +158,31 @@ Korrektur und erneut gegen 0.2.24 danach.
 Zum Nachvollziehen: `tests/test_hardening_pentest.py` und `tests/test_notify.py` decken die Korrekturen im Code ab.
 Die Angriffsschritte liefen von Hand gegen das Lab; der Lab-Aufbau ist nicht Teil dieses Repos.
 
+## Sicherheitstest 0.3.0
+
+Am 13. Dezember 2026 hat ein zweiter Durchgang (anderes Modell, dasselbe isolierte Lab) die Bereiche, die 0.2.24 nur
+per Code-Durchsicht geprüft hatte — SSH-Einrichtung, TOTP, Passkeys, Tailscale — plus die Agent-/Host-Grenze und
+Last **live angegriffen**, gegen Hangar 0.2.24 vor der Korrektur und erneut gegen 0.3.0 danach.
+
+| Bereich | Was wir getan haben | Ergebnis |
+|---|---|---|
+| Anmelde-Sperre hinter einem Proxy (`X-Forwarded-For`) | hinter einem Reverse-Proxy / `tailscale serve` (der direkte Absender ist dann Loopback) Fehllogins geschickt und dabei den **ersten `X-Forwarded-For`-Wert rotiert** | **Die Sperre pro Absender ließ sich umgehen** — 10+ Fehllogins am Stück, kein 429. Der Pro-IP-Zähler hing am ersten `X-Forwarded-For`-Eintrag, den der Client selbst setzen kann; vertrauenswürdig ist nur der vom Proxy angehängte. Der globale Deckel (20 Fehlversuche über alle Absender / 5 min) stoppte die eigentliche Brute-Force weiterhin. Behoben: `_client()` nimmt jetzt den **letzten** Eintrag statt des ersten (`app/auth.py`); live nachgeprüft (sperrt wieder bei 5). Ein direkter LAN-Angreifer war nie betroffen — `X-Forwarded-For` zählt nur, wenn der Absender Loopback oder in `TRUSTED_PROXIES` ist |
+| TOTP (live) | TOTP am Konto aktiviert, dann den gerade benutzten 6-stelligen Code beim Login erneut gesendet, Falschcodes probiert | Replay **abgelehnt** („Code falsch oder abgelaufen" — die Zähler-Sperre greift), ein frischer Code meldet an, Falschcodes geben 401 und zählen auf die Sperre |
+| Passkeys (live) | WebAuthn-Register/Login gegen eine nackte IP und mit gefälschtem `Host`/`Origin` gestartet | Login/Registrierung über eine IP wird **abgelehnt** (braucht HTTPS mit Hostnamen); die RP-ID folgt dem geprüften `Origin`==`Host`, ein Passkey lässt sich also nicht unter einer anderen Herkunft wiederverwenden und eine nackte IP kann keine Zeremonie starten |
+| SSH-Einrichtung (live + Review) | Erstkontakt-Host-Key-Ablauf und die festen Installationsskripte geprüft | TOFU wie bei OpenSSH: der **erste** Connect akzeptiert jeden Host-Key, ein MITM genau beim ersten Koppeln (während das einmalige Geräte-Passwort benutzt wird) könnte dieses Passwort abgreifen — dem TOFU-Prinzip inhärent, dokumentiert, kein Code-Fehler. Befehle nutzen feste Skripte mit per Regex/`SAFE_PATH` geprüfter Einsetzung über `asyncssh` (nie eine Shell): keine Injection |
+| Agent-/Host-Übernahme | Agent-Endpunkte ohne/mit falschem Token angesprochen; geprüft, was ein **gestohlenes** Agent-Token erlaubt | jede Agent-Route verlangt das Token (`hmac.compare_digest`); `power`/`containers`/`updates` hängen je an `AGENT_ACTIONS`; der Root-Helfer ist auf eine Container-Erlaubnisliste begrenzt und legt selbst mit `updates` nur **denselben** Container mit **eigener** Konfiguration und eigenem Image neu an (Digest-gepinnte übersprungen) — kein Weg vom Token zu beliebigem Host-Code. Das TOFU-Cert-Pinning des Dashboards **wies live ein geändertes Agent-Zertifikat ab** (kein Token an das neue Zertifikat). Pro-Agent-Tokens sind HMAC-abgeleitet, ein übernommener Agent erreicht keinen anderen |
+| Tailscale | geprüft, woher die Tailnet-Identität kommt | nur vom **lokalen** `tailscaled` (CLI oder Unix-Socket), nie aus einem Netzwerk-Header — ein LAN-/Tailnet-Nachbar kann keinen falschen Peer unterschieben und keinen „Tailscale-User"-Header fälschen |
+| Last | 50 und 150 parallele Verbindungen für 25 s / 15 s | **0 Fehler**, kein 5xx, kein Crash; Durchsatz-Deckel ~210 req/s (ein Worker + TLS pro Verbindung), Latenz degradiert graceful (p99 ≈ 0,37 s bei 50, ≈ 1,2 s bei 150); Speicher stabil (~150 → ~200 MiB von 2 GiB, kein Leck) |
+
+**Weiterhin offen**, also als ungeprüft behandeln:
+
+- Konten mit mehr Rechten / mehrere Benutzer: im Lab gibt es weiter nur ein Admin-Konto.
+- Ein echter MITM genau beim ersten SSH-Koppeln (das TOFU-Fenster oben) wurde durchdacht, nicht ausgeführt.
+- Die Proxmox-Verbindung und Weiterleitungen/langsame feindliche Server auf der Webhook-/ntfy-/SMTP-Seite (unverändert zu 0.2.24).
+
+Nachstellen: `tests/test_auth.py` deckt die `X-Forwarded-For`-Korrektur und die TOTP-Replay-Sperre im Code ab. Die
+Live-Schritte liefen von Hand gegen das Lab; der Lab-Aufbau ist nicht Teil dieses Repos.
+
 ## Benachrichtigungen
 
 Was die Funktion kann, damit du das Risiko einschätzen kannst:

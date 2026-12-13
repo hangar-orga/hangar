@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.3.0-alpha – security test (round 2): SSH, TOTP/passkeys, Tailscale, agent/host, load
+
+A second pass with a different model live-attacked the areas 0.2.24 had only code-reviewed, in the same isolated
+lab. What was tested, and with what result, is in [SECURITY.md](SECURITY.md#security-test-030).
+
+- **Fixed (low/medium):** behind a reverse proxy or `tailscale serve` (where the direct peer is loopback), the
+  failed-login lockout keyed its per-sender counter on the **first** `X-Forwarded-For` value, which the client can
+  set. Rotating it bypassed the per-5-attempts lockout (the global 20-per-5-min cap still stopped an actual
+  brute-force). `_client()` now takes the **last** forwarded hop — the one the trusted proxy appends — not the
+  first. A direct LAN attacker was never affected (`X-Forwarded-For` is only trusted from loopback/`TRUSTED_PROXIES`).
+- **Verified, no change needed:** TOTP replay guard, WebAuthn origin/RP-ID enforcement, SSH onboarding (fixed
+  scripts, TOFU host keys), the agent/host boundary (stolen-token scope, helper limits, faithful container
+  re-create, TOFU cert-pinning), Tailscale identity from the local daemon only, and behaviour under 50/150
+  concurrent load (no errors, graceful degradation, stable memory).
+
 ## 0.2.24-alpha – security test: notifications, SSH, TOTP/passkeys, Tailscale, load
 
 We attacked the parts the 0.2.22 test had left open, in the same isolated lab. What was tested, and with what
